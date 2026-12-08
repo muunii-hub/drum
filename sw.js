@@ -1,7 +1,8 @@
 /* 드럼 악보 자동 넘김 — 오프라인용 서비스 워커
    앱 파일을 처음 열 때 모두 저장해 두고, 이후에는 인터넷 없이 저장본으로 엽니다.
-   앱을 고친 뒤에는 VERSION 숫자를 올려야 아이패드가 새 파일을 받습니다. */
-const VERSION = 'drum-turner-v1';
+   앱을 고친 뒤에는 VERSION 이름을 바꿔야 아이패드가 새 파일을 받습니다.
+   (악보·음원·넘김 기록은 이 저장본과 별개의 공간에 있어 업데이트해도 지워지지 않습니다.) */
+const VERSION = 'drum-turner-v2.0.0';
 const FILES = [
   './',
   './index.html',
@@ -15,7 +16,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  /* cache: 'reload' — 서버 쪽 임시 저장본이 아니라 방금 올린 파일을 받아 오게 함 */
+  event.waitUntil(
+    caches.open(VERSION)
+      .then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', event => {
