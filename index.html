@@ -240,7 +240,6 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 .chips button.on{background:var(--ink);color:var(--bg);font-weight:600;border-color:var(--ink)}
 .tl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px 12px;align-items:center;margin-top:16px}
 .tl>span{font-size:14px;color:var(--mute)}
-#tapBtn{display:block;width:100%;min-height:64px;margin-top:12px;font-size:20px;font-weight:600;border:2px solid var(--ink)}
 .orig{margin-top:22px;padding:14px;border-radius:14px;background:light-dark(#f4f1ea,#2a2723)}
 .orig h3{margin:0 0 6px;font-size:16px}
 .val{font-variant-numeric:tabular-nums;font-weight:600;min-width:5.5em;display:inline-block;text-align:center}
@@ -260,7 +259,6 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
     </div>
     <div class="tname" id="tName">—</div>
     <div class="trate" id="tRate"></div>
-    <button class="ghost" id="tapBtn">TAP</button>
     <div class="tl">
       <span>박자표</span><div class="chips" id="sigChips"></div>
       <span>박 기준 음표</span><div class="chips" id="unitChips"></div>
@@ -280,7 +278,7 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <script src="pdf.min.js"></script>
 <script>
 {
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const $ = s => document.querySelector(s);
 const STAND = '#191816';
 const MAXC = 6;
@@ -338,10 +336,44 @@ let want = null, shown = null, override = null, lastIdx = -1;
 let W = 0, H = 0, dpr = 1, layoutGen = 0;
 const cache = new Map(), inflight = new Map(), gaps = {}, thumbs = {};
 let renderChain = Promise.resolve();
-const audio = new Audio(); audio.preload = 'auto';
-let audioURL = null, dragging = false, splitPage = 0, wakeLock = null, wakeWarned = false;
+/* 원곡 플레이어: MP3를 미리 풀어 오디오 장치 시계(메트로놈과 같은 시계)에 예약해 재생.
+   음악 플레이어를 거치지 않으므로 기기마다 다른 출력 지연이 원곡과 메트로놈에 똑같이 걸려 서로 어긋나지 않음. */
+let actx = null, gainNode = null;
+function initCtx(){
+  if (actx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e){}
+  actx = new AC(); gainNode = actx.createGain(); gainNode.connect(actx.destination); return true;
+}
+class BufPlayer extends EventTarget {
+  constructor(){ super(); this.buf = null; this.src = null; this._off = 0; this._t0 = 0; this._on = false; this._rate = 1; this.muted = false; }
+  get duration(){ return this.buf ? this.buf.duration : NaN; }
+  get paused(){ return !this._on; }
+  get playbackRate(){ return this._rate; }
+  set playbackRate(r){ r = r > 0 ? r : 1; if (r === this._rate) return; const on = this._on, t = this.currentTime; if (on) this._stop(); this._rate = r; if (on) this._start(actx.currentTime + 0.005, t); }
+  get currentTime(){ if (!this._on) return this._off; const t = this._off + (actx.currentTime - this._t0) * this._rate; return Math.max(this._off, Math.min(t, this.duration)); }
+  set currentTime(v){ const d = this.duration; v = Math.max(0, Math.min(+v || 0, isFinite(d) ? d : 0)); const on = this._on; if (on) this._stop(); this._off = v; this.dispatchEvent(new Event('seeking')); if (on) this._start(actx.currentTime + 0.005, v); }
+  async load(blob){
+    this.pause(); this.buf = null; this._off = 0;
+    if (!initCtx()) throw new Error('이 기기는 오디오 재생을 지원하지 않습니다');
+    const ab = await blob.arrayBuffer();
+    this.buf = await new Promise((res, rej) => { const p = actx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    this.dispatchEvent(new Event('loadedmetadata'));
+  }
+  _start(when, off){
+    const s = actx.createBufferSource(); s.buffer = this.buf; s.playbackRate.value = this._rate; s.connect(gainNode);
+    s.onended = () => { if (this.src === s && this._on){ this._on = false; this.src = null; this._off = this.duration; this.dispatchEvent(new Event('ended')); } };
+    s.start(Math.max(when, actx.currentTime), Math.max(0, off)); this.src = s; this._t0 = Math.max(when, actx.currentTime); this._off = off; this._on = true;
+  }
+  _stop(){ const s = this.src; this.src = null; if (s){ s.onended = null; try { s.stop(); } catch(e){} } }
+  playAt(when, off){ if (!this.buf) return false; ensureCtx(); this._stop(); this._start(when, off); this.dispatchEvent(new Event('play')); return true; }
+  play(){ if (!this.buf) return Promise.reject(new Error('음원 준비 전')); if (this._on) return Promise.resolve(); ensureCtx(); const d = this.duration; this._start(actx.currentTime + 0.01, this._off >= d - 0.01 ? 0 : this._off); this.dispatchEvent(new Event('play')); return Promise.resolve(); }
+  pause(){ if (!this._on) return; const t = this.currentTime; this._stop(); this._on = false; this._off = t; this.dispatchEvent(new Event('pause')); }
+}
+const audio = new BufPlayer();
+let dragging = false, splitPage = 0, wakeLock = null, wakeWarned = false;
 let settings = { click: true, blink: true, prep: 2 };
-let userMuted = false, startLat = 0.03;
+let userMuted = false;
 let run = { st: 'idle' };   // idle | plain | prep | count | run
 const cv = $('#cv'), ctx = cv.getContext('2d');
 
@@ -464,8 +496,8 @@ async function openSong(rec, pdfBlob, mp3Blob){
     for (let i = 0; i < N; i++){ const p = await pdf.getPage(i + 1); const v = p.getViewport({ scale: 1 }); pages.push(p); sizes.push({ w: v.width, h: v.height }); }
   } finally { goReady(); }
   for (const k in gaps) delete gaps[k]; for (const k in thumbs) delete thumbs[k];
-  if (audioURL) URL.revokeObjectURL(audioURL);
-  audioURL = URL.createObjectURL(mp3Blob); audio.src = audioURL; audio.load();
+  $('#loadMsg').textContent = '음원을 준비하는 중…';
+  await audio.load(mp3Blob);
   song = sanitize(JSON.parse(JSON.stringify(rec)));
   $('#loadMsg').textContent = '';
   $('#setup').hidden = true; $('#stage').hidden = false;
@@ -569,14 +601,9 @@ function prefetch(){
 }
 
 /* ---------- 메트로놈: 클릭 소리(Web Audio)와 테두리 깜빡임 ---------- */
-let actx = null, gainNode = null;
 function ensureCtx(){
   try {
-    if (!actx){
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC();
-      /* 원곡을 볼륨 조절기에 연결: 소리를 켜고 꺼도 재생 시계가 흔들리지 않게 (플레이어 자체 음소거는 쓰지 않음) */
-      try { const src = actx.createMediaElementSource(audio); gainNode = actx.createGain(); src.connect(gainNode); gainNode.connect(actx.destination); audio.muted = false; } catch(e){ gainNode = null; }
-    }
+    if (!initCtx()) return;
     if (actx.state !== 'running') actx.resume();
     const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0);
   } catch(e){}
@@ -634,17 +661,14 @@ function retempo(){ /* 재생 중 BPM을 바꾸면 지금 박 위치를 유지�
 function metroTick(){
   if (run.st !== 'count' && run.st !== 'run') return;
   const now = ctxNow(), b = run.beat, n = run.n;
-  if (run.st === 'count' && !run.playCalled && now >= run.tStart - startLat){
-    run.playCalled = true; audio.currentTime = run.pos;
-    audio.play().catch(() => { toast('재생을 시작하지 못했습니다. 다시 눌러 주세요.'); cancelCount(); });
+  if (run.st === 'count' && !run.playCalled && now >= run.tStart - 0.3){
+    run.playCalled = true;
+    if (!audio.playAt(run.tStart, run.pos)){ toast('음원이 아직 준비되지 않았습니다.'); cancelCount(); return; }
   }
-  if (run.playCalled && !run.measured && !audio.paused && audio.currentTime > run.pos + 0.03){
-    const err = (now - (audio.currentTime - run.pos)) - run.tStart;      /* + 면 원곡이 늦게 시작 */
-    run.measured = true; run.startErr = err;
-    if (Math.abs(err) < 0.4){ startLat = clamp(startLat + err * 0.7, 0, 0.4); settings.startLat = startLat; saveSettings(); }
-  }
-  if (run.st === 'count' && now >= run.tStart - 0.002){ run.st = 'run'; $('#cnt').hidden = true; updateUI(); }
-  const k = Math.floor((now - run.t0) / b + 1e-4);
+  /* 화면 깜빡임은 소리가 스피커/이어폰에서 실제로 나오는 순간에 맞춤 */
+  const vis = actx ? (actx.outputLatency || actx.baseLatency || 0) : 0;
+  if (run.st === 'count' && now - vis >= run.tStart - 0.002){ run.st = 'run'; $('#cnt').hidden = true; updateUI(); }
+  const k = Math.floor((now - vis - run.t0) / b + 1e-4);
   if (k >= 0 && k > run.lastK){
     run.lastK = k; const acc = accentOf(k), counting = k < 2 * n;
     if (counting){
@@ -932,14 +956,6 @@ function hold(btn, d){
 }
 hold($('#bpmMinus'), -1); hold($('#bpmPlus'), 1);
 $('#bpmIn').addEventListener('change', e => setBpm(parseFloat(e.target.value)));
-let taps = [];
-$('#tapBtn').addEventListener('pointerdown', e => {
-  e.preventDefault(); const now = performance.now();
-  if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
-  taps.push(now); if (taps.length > 8) taps.shift();
-  if (taps.length >= 2){ const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); setBpm(60000 / avg); }
-  $('#tapBtn').textContent = `TAP (${taps.length})`; clearTimeout($('#tapBtn')._t); $('#tapBtn')._t = setTimeout(() => $('#tapBtn').textContent = 'TAP', 2000);
-});
 $('#sigChips').addEventListener('click', e => {
   const b = e.target.closest('button[data-sig]'); if (!b) return; const [a, d] = b.dataset.sig.split('/').map(Number), t = T();
   let u = t.unit;
@@ -1111,10 +1127,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:'){
 $('#ver').textContent = `버전 ${APP_VERSION}`;
 
 /* 시험용 접근점 */
-window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, get run(){ return run; }, get settings(){ return settings; }, get gainOn(){ return gainOn; }, get startLat(){ return startLat; },
+window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, get run(){ return run; }, get settings(){ return settings; }, get gainOn(){ return gainOn; }, get outLat(){ return actx ? (actx.outputLatency || actx.baseLatency || 0) : 0; },
   idxAt, geom, step, manual, audio, gaps, rect, getPage, layout, saveNow, clickLog, beatLog, startPlay, nowT, hasTempo, ctxNow, get actx(){ return actx; } };
 
-(async () => { const s = await mGet('settings', null); if (s) settings = Object.assign(settings, s); if (settings.startLat >= 0) startLat = settings.startLat; updateUI(); })();
+(async () => { const s = await mGet('settings', null); if (s) settings = Object.assign(settings, s); updateUI(); })();
 refreshList(); updateUI(); requestAnimationFrame(tick);
 }
 </script>
