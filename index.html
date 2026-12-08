@@ -95,10 +95,10 @@ footer{margin-top:40px;font-size:13px;color:var(--mute)}
     <h2>사용 순서</h2>
     <ol>
       <li>곡을 연 뒤 화면 <b>가운데</b>를 탭하면 조작부가 나옵니다.</li>
-      <li>처음 한 번 <b>템포 → 원곡 템포 맞추기</b>: 원곡을 들으며 <b>악보 1마디 첫 박부터</b> 박자에 맞춰 8번 이상 탭합니다. 이걸 해야 카운트와 메트로놈이 원곡과 맞습니다.</li>
-      <li><b>기록</b>: 2마디 카운트 뒤 원곡이 나옵니다. 화면 <b>오른쪽</b>을 탭할 때마다 절반씩 넘어갑니다. 탭은 <b>각 절반의 가운데쯤을 칠 때</b> 하세요. 합주 때 템포가 조금 달라도 여유가 커집니다.</li>
+      <li>곡마다 처음 한 번 <b>템포</b>에서 BPM(예: 186)과 박 기준 음표(♩)를 정합니다.</li>
+      <li><b>기록</b>: 카운트 뒤 원곡이 나옵니다. 화면 <b>오른쪽</b>을 탭할 때마다 절반씩 넘어갑니다. 탭은 <b>각 절반의 가운데쯤을 칠 때</b> 하세요. 합주 때 템포가 조금 달라도 여유가 커집니다.</li>
       <li>D.S. 등으로 돌아갈 때는 조작부의 <b>페이지</b>에서 위치를 고르면 그 이동도 기록됩니다.</li>
-      <li>재생하면 언제나 준비 시간 → 2마디 카운트 → 시작입니다. 중간부터는 <b>시작 마디</b>에 번호를 넣고 재생하세요.</li>
+      <li>재생하면 언제나 준비 시간 → 정해진 템포로 2마디 카운트 → <b>지금 재생 위치부터</b> 시작합니다. 중간부터는 재생 막대를 옮겨 두고 재생하세요.</li>
     </ol>
     <footer id="ver"></footer>
   </div>
@@ -148,7 +148,6 @@ footer{margin-top:40px;font-size:13px;color:var(--mute)}
 .r2 button.on{background:#f2efe9;color:#141311;font-weight:600}
 .grp{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.06);border-radius:10px;padding:0 2px}
 .grp label{font-size:13px;color:#b8b2a8;padding:0 6px;white-space:nowrap}
-#startBar{width:64px;height:40px;text-align:center;border:0;border-radius:8px;background:rgba(255,255,255,.12);font-size:17px;font-variant-numeric:tabular-nums}
 #btnRec.on{background:var(--rec);color:#fff;font-weight:600}
 #btnUndo{background:rgba(229,56,59,.25)!important}
 .sep{width:1px;height:28px;background:rgba(255,255,255,.15);margin:0 4px}
@@ -160,8 +159,6 @@ footer{margin-top:40px;font-size:13px;color:var(--mute)}
     <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="재생 위치">
   </div>
   <div class="r2">
-    <div class="grp"><label for="startBar">시작 마디</label><button id="sbMinus" aria-label="한 마디 앞">−</button><input id="startBar" type="number" inputmode="numeric" min="1" value="1"><button id="sbPlus" aria-label="한 마디 뒤">+</button></div>
-    <span class="sep"></span>
     <button id="btnMute" aria-pressed="false">원곡 소리 끄기</button>
     <button id="btnClick" aria-pressed="true">클릭</button>
     <button id="btnBlink" aria-pressed="true">깜빡임</button>
@@ -252,7 +249,7 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <section id="tempo" class="sheet" hidden>
   <header><b>템포</b><button class="ghost close">닫기</button></header>
   <div class="body">
-    <p class="need" id="tNeed" hidden>먼저 아래 <b>원곡 템포 맞추기</b>를 해 주세요. 원곡의 템포와 1마디 위치를 알아야 카운트와 메트로놈이 원곡과 맞습니다.</p>
+    <p class="need" id="tNeed" hidden>BPM을 넣으면, 재생할 때마다 그 템포로 2마디 카운트를 준 뒤 지금 재생 위치부터 시작합니다.</p>
     <div class="beats" id="beats"></div>
     <div class="bpmrow">
       <button class="pm" id="bpmMinus" aria-label="BPM 내리기">−</button>
@@ -270,35 +267,7 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
       <span>소리·화면</span><div class="chips"><button id="tClick">클릭 소리</button><button id="tBlink">테두리 깜빡임</button></div>
       <span>준비 시간</span><div class="row"><button class="ghost" id="prepMinus" aria-label="준비 시간 줄이기">−</button><span class="val" id="prepVal">2초</span><button class="ghost" id="prepPlus" aria-label="준비 시간 늘리기">+</button></div>
     </div>
-    <div class="orig">
-      <h3>원곡 템포 맞추기</h3>
-      <p class="mute small" style="margin:0 0 10px">원곡을 들으며 <b>악보 1마디 첫 박부터</b> 박마다 탭하면 원곡 BPM과 1마디 시각이 정해집니다. 연주 BPM을 바꾸면 원곡·넘김·카운트가 같은 비율로 빨라지거나 느려집니다.</p>
-      <div class="tl" style="margin-top:0">
-        <span>원곡 BPM</span><div class="row"><button class="ghost" data-o="bpm" data-d="-0.1">−0.1</button><span class="val" id="oBpm">—</span><button class="ghost" data-o="bpm" data-d="0.1">+0.1</button></div>
-        <span>1마디 시각</span><div class="row"><button class="ghost" data-o="cue" data-d="-0.01">−0.01</button><span class="val" id="oCue">—</span><button class="ghost" data-o="cue" data-d="0.01">+0.01</button></div>
-        <span>못갖춘마디</span><div class="chips" id="pickChips"></div>
-      </div>
-      <div class="row" style="margin-top:12px"><button class="ghost" id="calOpen">탭으로 맞추기</button><button class="ghost" id="calCheck">확인 재생 (1마디부터, 소리 켜고)</button><button class="ghost" id="rateReset">연주 BPM을 원곡과 같게</button></div>
-    </div>
   </div>
-</section>
-
-<style>
-#cal{position:fixed;inset:0;z-index:15;background:#141311;color:#f2efe9;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
-#cal p{margin:0 0 8px;font-size:16px;max-width:40em}
-#calPad{flex:1;margin:12px 0;border-radius:20px;border:2px dashed rgba(255,255,255,.35);display:grid;place-items:center;font-size:28px;font-weight:600;color:#f2efe9;background:rgba(255,255,255,.04);touch-action:none;-webkit-user-select:none;user-select:none}
-#calPad.hit{background:rgba(255,255,255,.18)}
-#calInfo{font-variant-numeric:tabular-nums;font-size:17px;min-height:1.6em}
-#cal .row button{background:rgba(255,255,255,.1)}
-#cal .row .main{background:#f2efe9;color:#141311;font-weight:600}
-</style>
-<section id="cal" hidden>
-  <p><b>원곡 템포 맞추기</b></p>
-  <p>① 재생 위치를 1마디보다 조금 앞에 두고 <b>재생</b>을 누르세요. ② <b>악보 1마디 첫 박</b>부터 박마다 아래 큰 칸을 탭하세요(8번 이상, 빠뜨리지 말고). ③ <b>저장</b>.</p>
-  <div class="row"><button id="calBack5">−5초</button><button id="calPlay">재생</button><span id="calTime" style="font-variant-numeric:tabular-nums">0:00.0</span></div>
-  <div id="calPad">여기를 박마다 탭</div>
-  <div id="calInfo">탭 0번</div>
-  <div class="row"><button id="calReset">다시</button><button id="calCancel">취소</button><button id="calSave" class="main">저장</button></div>
 </section>
 
 <section id="textOut" class="sheet" hidden>
@@ -311,7 +280,7 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <script src="pdf.min.js"></script>
 <script>
 {
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const $ = s => document.querySelector(s);
 const STAND = '#191816';
 const MAXC = 6;
@@ -372,7 +341,7 @@ let renderChain = Promise.resolve();
 const audio = new Audio(); audio.preload = 'auto';
 let audioURL = null, dragging = false, splitPage = 0, wakeLock = null, wakeWarned = false;
 let settings = { click: true, blink: true, prep: 2 };
-let userMuted = false, startBar = 1, cal = null, startLat = 0.05;
+let userMuted = false, startLat = 0.03;
 let run = { st: 'idle' };   // idle | plain | prep | count | run
 const cv = $('#cv'), ctx = cv.getContext('2d');
 
@@ -396,21 +365,15 @@ function ask(msg, btns){
   });
 }
 
-/* ---------- 템포 계산 ---------- */
+/* ---------- 템포 ---------- */
 const UNITQ = { q: 1, e: 0.5, dq: 1.5 }, UNITG = { q: '♩', e: '♪', dq: '♩.' };
 const SIGS = [[2, 4], [3, 4], [4, 4], [5, 4], [6, 8], [7, 8], [12, 8]];
 const T = () => song.tempo;
-function ensureTempo(){ if (!song.tempo) song.tempo = { bpm: 0, cue: null, num: 4, den: 4, unit: 'q', accents: [2, 1, 1, 1], pickup: 0, rate: 1 }; return song.tempo; }
-const hasTempo = () => !!(song && song.tempo && song.tempo.bpm > 0 && Number.isFinite(song.tempo.cue));
+function ensureTempo(){ if (!song.tempo) song.tempo = { bpm: 0, num: 4, den: 4, unit: 'q', accents: [2, 1, 1, 1] }; return song.tempo; }
+const hasTempo = () => !!(song && song.tempo && song.tempo.bpm > 0);
 const cpbOf = (num, den, unit) => num * (4 / den) / UNITQ[unit];
 const cpb = () => Math.round(cpbOf(T().num, T().den, T().unit));
-const clickSec = () => 60 / T().bpm;                 /* 원곡 시간 기준 한 박 길이 */
-const barDur = () => cpb() * clickSec();
-const barTime = b => T().cue + (b - 1) * barDur();
-const barAt = t => Math.floor((t - T().cue) / barDur() + 1e-6) + 1;
-const rate = () => (song && song.tempo && song.tempo.rate) || 1;
-const playBpm = () => T().bpm * rate();
-const maxBar = () => isFinite(audio.duration) && hasTempo() ? Math.max(1, barAt(audio.duration)) : 9999;
+const beatSec = () => 60 / T().bpm;                  /* 한 박(박 기준 음표) 길이 */
 function accentOf(k){ const n = cpb(), a = T().accents || []; const p = ((k % n) + n) % n; return a[p] == null ? (p === 0 ? 2 : 1) : a[p]; }
 function tempoName(b){ return b < 60 ? 'Largo' : b < 66 ? 'Larghetto' : b < 76 ? 'Adagio' : b < 108 ? 'Andante' : b < 120 ? 'Moderato' : b < 168 ? 'Allegro' : b < 200 ? 'Presto' : 'Prestissimo'; }
 
@@ -459,7 +422,7 @@ async function refreshList(){
     const li = document.createElement('li'), o = document.createElement('button'); o.className = 'open';
     const t = document.createElement('div'); t.className = 't'; t.textContent = s.title || s.key;
     const m = document.createElement('div'); m.className = 'm';
-    const tp = s.tempo && s.tempo.bpm > 0 ? `원곡 ${r1(s.tempo.bpm)} BPM` : '템포 미설정';
+    const tp = s.tempo && s.tempo.bpm > 0 ? `${r1(s.tempo.bpm)} BPM` : '템포 미설정';
     m.textContent = `넘김 ${Math.max(0, (s.events || []).length - 1)}회 · ${tp} · ${fl.has(s.key) ? '악보·음원 보관됨' : '파일 없음(다시 골라 열기)'}`;
     o.append(t, m); o.onclick = () => openSaved(s.key);
     const b = document.createElement('button'); b.className = 'ghost'; b.textContent = '삭제';
@@ -482,11 +445,10 @@ function sanitize(s){
   if (s.tempo){
     const t = s.tempo;
     if (!(t.bpm > 0)) t.bpm = 0;
-    if (!Number.isFinite(t.cue)) t.cue = null;
+    if (t.rate > 0 && t.rate !== 1 && t.bpm > 0) t.bpm = Math.round(t.bpm * t.rate * 10) / 10;
+    delete t.rate; delete t.cue; delete t.pickup;
     if (!SIGS.some(([a, b]) => a === t.num && b === t.den)){ t.num = 4; t.den = 4; }
     if (!UNITQ[t.unit]) t.unit = 'q';
-    if (!(t.rate >= 0.5 && t.rate <= 1.5)) t.rate = 1;
-    t.pickup = clamp(t.pickup | 0, 0, 3);
     const n = Math.round(cpbOf(t.num, t.den, t.unit));
     if (!Array.isArray(t.accents) || t.accents.length !== n) t.accents = Array.from({ length: n }, (_, i) => i ? 1 : 2);
   }
@@ -507,7 +469,7 @@ async function openSong(rec, pdfBlob, mp3Blob){
   song = sanitize(JSON.parse(JSON.stringify(rec)));
   $('#loadMsg').textContent = '';
   $('#setup').hidden = true; $('#stage').hidden = false;
-  mode = 'play'; override = null; lastIdx = -1; want = null; shown = null; run = { st: 'idle' }; userMuted = false; startBar = 1; $('#startBar').value = 1;
+  mode = 'play'; override = null; lastIdx = -1; want = null; shown = null; run = { st: 'idle' }; userMuted = false; audio.playbackRate = 1;
   layout(); showBar(true); updateUI(); lockWake();
 }
 
@@ -633,86 +595,72 @@ function flashEdge(acc){
   try { e.animate([{ opacity: acc === 2 ? 1 : 0.85 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); } catch(err){}
 }
 
-/* ---------- 재생 흐름: 준비 → 2마디 카운트 → 곡 ---------- */
-/* 앱 시간 = 원곡 재생 시간. 카운트도 원곡을 소리 없이 미리 흘려 같은 시계로 셈(이음새가 벌어지지 않게).
-   원곡 앞에 2마디 여유가 없으면 앞부분만 기기 시계로 세고 0초에서 재생을 시작함. */
-function nowT(){
-  if (run.st === 'prep') return run.cs;
-  if (run.st === 'count' && run.virtual){
-    const v = run.cs + (performance.now() - run.vStart) / 1000 * rate();
-    const r = rate(), now = performance.now();
-    if (!run.playCalled && v >= -startLat * r){ run.playCalled = true; run.lat0 = startLat; audio.currentTime = 0; audio.play().catch(() => {}); run.checkAt = now + 120; }
-    /* 메트로놈은 기기 시계(v)로 계속 세고, 원곡 위치를 v에 맞춘 뒤에 원곡 시계로 넘겨받음(박 간격이 튀지 않게) */
-    if (run.playCalled && !audio.paused && now >= run.checkAt && audio.currentTime > 0.02){
-      const err = audio.currentTime - v;
-      const L = clamp(run.lat0 - err / r, 0, 0.4);
-      startLat = clamp(startLat * 0.5 + L * 0.5, 0, 0.4); settings.startLat = startLat; run.lat0 = startLat;
-      if (Math.abs(err) <= 0.012){ run.virtual = false; saveSettings(); }
-      else if (v < run.D - 0.35 && (run.seeks || 0) < 3){ run.seeks = (run.seeks || 0) + 1; audio.currentTime = Math.max(0, v + startLat * r); run.checkAt = now + 150; }
-      else { run.virtual = false; saveSettings(); }
-    }
-    if (run.virtual) return v;
-  }
-  return audio.currentTime;
-}
-function startPlay(bar, opts = {}){
+/* ---------- 재생 흐름: 준비 → 정해진 템포로 2마디 카운트 → 지금 재생 위치부터 원곡 ---------- */
+/* 카운트와 메트로놈은 오디오 장치 시계로 일정하게 셈(원곡과 무관하게 정해진 BPM 그대로).
+   원곡은 카운트가 끝나는 순간 재생 위치부터 시작. 기기의 재생 시작 지연을 재서 다음번엔 그만큼 먼저 누름. */
+const ctxNow = () => actx ? actx.currentTime : performance.now() / 1000;
+function nowT(){ return (run.st === 'prep' || run.st === 'count') ? run.pos : audio.currentTime; }
+function startPlay(pos){
   if (!hasTempo()) return;
   ensureCtx();
-  bar = clamp(bar | 0 || 1, 1, maxBar());
-  const D = barTime(bar), cs = D - 2 * barDur(), unmuteAt = bar === 1 ? D - T().pickup * clickSec() : D;
-  const k0 = Math.round((cs - T().cue) / clickSec());
-  audio.pause(); audio.playbackRate = rate();
-  const lead = cs < 0 ? 0 : Math.min(0.3, cs);
-  run = { st: 'prep', bar, D, cs, unmuteAt, k0, lastK: k0 - 1, nextK: k0, virtual: cs < 0, playCalled: false, until: performance.now() + settings.prep * 1000, force: !!opts.force, off: null, lead };
-  audio.currentTime = run.virtual ? 0 : cs - lead;
-  applyMute(); setStartBar(bar, false);
+  const d = isFinite(audio.duration) ? audio.duration : 0;
+  pos = clamp(pos || 0, 0, d > 0.1 ? d - 0.1 : 0);
+  audio.pause(); audio.playbackRate = 1; audio.currentTime = pos;
+  run = { st: 'prep', pos, until: performance.now() + settings.prep * 1000, lastK: -1, nextK: 0, playCalled: false, measured: false };
+  applyMute();
   $('#cnt').hidden = false; $('#cnt').classList.remove('acc'); $('#cntN').textContent = settings.prep > 0 ? Math.ceil(settings.prep) : ''; $('#cntS').textContent = settings.prep > 0 ? '준비' : '카운트';
   updateUI();
 }
-function cancelCount(){
-  audio.pause(); const D = run.D; run = { st: 'idle' }; $('#cnt').hidden = true;
-  audio.currentTime = Math.max(0, D); applyMute(); updateUI();
-}
-function pausePlay(){
-  audio.pause(); run = { st: 'idle' }; $('#cnt').hidden = true;
-  if (hasTempo()){ const b = clamp(barAt(audio.currentTime), 1, maxBar()); setStartBar(b, true); }
-  applyMute(); updateUI();
-}
+function beginCount(){ const b = beatSec(), n = cpb(); run.st = 'count'; run.beat = b; run.n = n; run.t0 = ctxNow() + 0.06; run.tStart = run.t0 + 2 * n * b; }
+function cancelCount(){ audio.pause(); const pos = run.pos; run = { st: 'idle' }; $('#cnt').hidden = true; if (pos != null) audio.currentTime = pos; applyMute(); updateUI(); }
+function pausePlay(){ audio.pause(); run = { st: 'idle' }; $('#cnt').hidden = true; applyMute(); updateUI(); }
 let gainOn = null;
 function applyMute(){
-  let m = userMuted;
-  if (run.st === 'prep' || run.st === 'count') m = true;
-  if (run.st === 'run' || run.st === 'count'){ const t = nowT(); if (t >= run.unmuteAt - 0.005) m = userMuted && !run.force; }
-  if (run.st === 'run' && run.force) m = false;
-  if (cal) m = false;
+  const m = userMuted;
   if (gainNode){
     if (audio.muted) audio.muted = false;
     if (gainOn !== !m){ gainOn = !m; gainNode.gain.cancelScheduledValues(actx.currentTime); gainNode.gain.setTargetAtTime(m ? 0 : 1, actx.currentTime, 0.004); }
   } else if (audio.muted !== m) audio.muted = m;
 }
-function metroTick(t){
-  if (!hasTempo() || (run.st !== 'count' && run.st !== 'run')) return;
-  if (!run.started){ if (run.virtual || (!audio.paused && t >= run.cs - 0.0005)) run.started = true; else return; }
-  const cs = clickSec(), r = rate(), counting = run.st === 'count';
-  const k = Math.floor((t - T().cue) / cs + 1e-4);
-  if (k > run.lastK && k >= run.k0){
-    run.lastK = k; const acc = accentOf(k);
+function retempo(){ /* 재생 중 BPM을 바꾸면 지금 박 위치를 유지한 채 새 템포로 이어서 셈 */
+  if (run.st !== 'count' && run.st !== 'run') return;
+  const now = ctxNow(), nb = beatSec(), n = cpb();
+  if (Math.abs(nb - run.beat) < 1e-9 && n === run.n) return;
+  const p = (now - run.t0) / run.beat;
+  run.n = n; run.beat = nb; run.t0 = now - p * nb;
+  run.nextK = Math.max(run.nextK, Math.floor(p) + 1); run.lastK = Math.max(run.lastK, Math.floor(p));
+  if (run.st === 'count'){ run.tStart = run.t0 + 2 * run.n * nb; }
+}
+function metroTick(){
+  if (run.st !== 'count' && run.st !== 'run') return;
+  const now = ctxNow(), b = run.beat, n = run.n;
+  if (run.st === 'count' && !run.playCalled && now >= run.tStart - startLat){
+    run.playCalled = true; audio.currentTime = run.pos;
+    audio.play().catch(() => { toast('재생을 시작하지 못했습니다. 다시 눌러 주세요.'); cancelCount(); });
+  }
+  if (run.playCalled && !run.measured && !audio.paused && audio.currentTime > run.pos + 0.03){
+    const err = (now - (audio.currentTime - run.pos)) - run.tStart;      /* + 면 원곡이 늦게 시작 */
+    run.measured = true; run.startErr = err;
+    if (Math.abs(err) < 0.4){ startLat = clamp(startLat + err * 0.7, 0, 0.4); settings.startLat = startLat; saveSettings(); }
+  }
+  if (run.st === 'count' && now >= run.tStart - 0.002){ run.st = 'run'; $('#cnt').hidden = true; updateUI(); }
+  const k = Math.floor((now - run.t0) / b + 1e-4);
+  if (k >= 0 && k > run.lastK){
+    run.lastK = k; const acc = accentOf(k), counting = k < 2 * n;
     if (counting){
-      const i = k - run.k0, n = cpb(), beat = (i % n) + 1;
+      const beat = (k % n) + 1;
       flashEdge(acc === 0 ? 1 : acc);
-      $('#cnt').hidden = false; $('#cntN').textContent = beat; $('#cntS').textContent = `카운트 ${Math.floor(i / n) + 1} / 2마디`; $('#cnt').classList.toggle('acc', beat === 1);
-    } else if ((settings.blink || run.force) && acc > 0) flashEdge(acc);
-    beatLog.push({ k, t, p: performance.now(), counting });
+      $('#cnt').hidden = false; $('#cntN').textContent = beat; $('#cntS').textContent = `카운트 ${Math.floor(k / n) + 1} / 2마디`; $('#cnt').classList.toggle('acc', beat === 1);
+    } else if (settings.blink && acc > 0) flashEdge(acc);
+    beatLog.push({ k, t: now, p: performance.now(), counting });
     if (beatLog.length > 400) beatLog.splice(0, 200);
   }
-  if (!actx || !(settings.click || run.force)) { run.nextK = Math.max(run.nextK, k + 1); return; }
-  const est = actx.currentTime - t / r;
-  if (run.off == null || Math.abs(est - run.off) > 0.06) run.off = est; else run.off = run.off * 0.9 + est * 0.1;
+  if (!actx || !settings.click){ run.nextK = Math.max(run.nextK, k + 1); return; }
   for (let guard = 0; guard < 16; guard++){
-    const bt = T().cue + run.nextK * cs;
-    if (bt > t + 0.15) break;
-    const acc = accentOf(run.nextK), when = bt / r + run.off;
-    if ((counting || acc > 0) && when >= actx.currentTime - 0.02){ clickAt(Math.max(when, actx.currentTime), acc === 0 ? 1 : acc); clickLog.push({ k: run.nextK, when, acc }); if (clickLog.length > 400) clickLog.splice(0, 200); }
+    const when = run.t0 + run.nextK * b;
+    if (when > now + 0.15) break;
+    const acc = accentOf(run.nextK), counting = run.nextK < 2 * n;
+    if ((counting || acc > 0) && when >= now - 0.02){ clickAt(Math.max(when, now), acc === 0 ? 1 : acc); clickLog.push({ k: run.nextK, when, acc }); if (clickLog.length > 400) clickLog.splice(0, 200); }
     run.nextK++;
   }
 }
@@ -720,23 +668,15 @@ function tick(){
   if (song && !$('#stage').hidden){
     if (run.st === 'prep'){
       const left = (run.until - performance.now()) / 1000;
-      if (left <= 0){
-        run.st = 'count';
-        if (!run.virtual){ audio.play().catch(() => { toast('재생을 시작하지 못했습니다. 다시 눌러 주세요.'); cancelCount(); }); }
-        else run.vStart = performance.now();
-      } else $('#cntN').textContent = Math.ceil(left);
+      if (left <= 0) beginCount(); else $('#cntN').textContent = Math.ceil(left);
     }
-    const t = nowT();
-    if (run.st === 'count' && t >= run.D - 0.002){ run.st = 'run'; $('#cnt').hidden = true; updateUI(); }
-    metroTick(t);
-    applyMute();
+    metroTick();
     if (mode === 'play'){
-      const vt = (run.st === 'prep' || run.st === 'count') ? run.D : t;
-      const i = idxAt(vt);
+      const i = idxAt(nowT());
       if (i !== lastIdx){ lastIdx = i; override = null; }
       setView(override || song.events[i]);
     }
-    updateTime(t);
+    updateTime(nowT());
   }
   requestAnimationFrame(tick);
 }
@@ -777,7 +717,7 @@ function updateTime(t){
   const d = audio.duration, txt = `${fmt(Math.max(0, t), true)} / ${fmt(d)}`;
   if (txt !== lastTimeTxt){ lastTimeTxt = txt; $('#time').textContent = txt; if (mode === 'rec') $('#badge').textContent = `● 기록 중 ${fmt(Math.max(0, t))}`; }
   if (!dragging && isFinite(d) && d > 0) $('#seek').value = Math.round(clamp(t, 0, d) / d * 1000);
-  const w = (hasTempo() ? `${clamp(barAt(Math.max(t, 0)), 1, 99999)}마디 · ` : '') + (want ? label(want) : '') + (override && mode === 'play' ? ' (수동)' : '');
+  const w = (want ? label(want) : '') + (override && mode === 'play' ? ' (수동)' : '');
   if ($('#where').textContent !== w) $('#where').textContent = w;
 }
 function updateUI(){
@@ -792,9 +732,8 @@ function updateUI(){
   $('#btnMute').classList.toggle('on', userMuted); $('#btnMute').setAttribute('aria-pressed', userMuted); $('#btnMute').textContent = userMuted ? '원곡 소리 꺼짐' : '원곡 소리 끄기';
   $('#btnClick').classList.toggle('on', settings.click); $('#btnClick').setAttribute('aria-pressed', settings.click);
   $('#btnBlink').classList.toggle('on', settings.blink); $('#btnBlink').setAttribute('aria-pressed', settings.blink);
-  $('#btnTempo').textContent = song && hasTempo() ? `${r1(playBpm())} BPM` : '템포 설정';
+  $('#btnTempo').textContent = song && hasTempo() ? `${r1(T().bpm)} ${UNITG[T().unit]} BPM` : '템포 설정';
   $('#btnFull').textContent = fsEl() ? '전체화면 끝' : '전체화면';
-  for (const id of ['#sbMinus', '#sbPlus', '#startBar']) $(id).disabled = !(song && hasTempo());
 }
 let warnedNoTempo = false;
 $('#btnPlay').onclick = () => {
@@ -803,29 +742,20 @@ $('#btnPlay').onclick = () => {
   if (run.st === 'run'){ pausePlay(); return; }
   if (run.st === 'plain'){ audio.pause(); run = { st: 'idle' }; updateUI(); return; }
   if (!hasTempo()){
-    if (!warnedNoTempo){ warnedNoTempo = true; toast('템포를 설정하지 않아 카운트 없이 재생합니다. 템포 설정 → 원곡 템포 맞추기를 해 주세요.'); }
+    if (!warnedNoTempo){ warnedNoTempo = true; toast('템포를 정하지 않아 카운트 없이 재생합니다. ‘템포 설정’에서 BPM을 넣어 주세요.'); }
     run = { st: 'plain' }; applyMute(); audio.playbackRate = 1; audio.play().catch(() => { run = { st: 'idle' }; updateUI(); }); updateUI(); return;
   }
-  startPlay(startBar); setTimeout(() => showBar(false), 700);
+  startPlay(audio.currentTime); setTimeout(() => showBar(false), 700);
 };
-audio.addEventListener('ended', () => { const wasRec = mode === 'rec'; run = { st: 'idle' }; $('#cnt').hidden = true; setStartBar(1, false); updateUI(); if (wasRec) stopRec(true); });
+audio.addEventListener('ended', () => { const wasRec = mode === 'rec'; run = { st: 'idle' }; $('#cnt').hidden = true; audio.currentTime = 0; updateUI(); if (wasRec) stopRec(true); });
 audio.addEventListener('pause', () => { if (run.st === 'plain'){ run = { st: 'idle' }; updateUI(); } });
 audio.addEventListener('loadedmetadata', () => updateTime(audio.currentTime));
 $('#seek').addEventListener('input', e => {
   dragging = true; if (!isFinite(audio.duration)) return;
   if (run.st !== 'idle' && run.st !== 'plain'){ audio.pause(); run = { st: 'idle' }; $('#cnt').hidden = true; updateUI(); }
-  let t = e.target.value / 1000 * audio.duration;
-  if (hasTempo()){ const b = clamp(Math.round((t - T().cue) / barDur()) + 1, 1, maxBar()); t = Math.max(0, barTime(b)); setStartBar(b, false); }
-  audio.currentTime = t;
+  audio.currentTime = e.target.value / 1000 * audio.duration;
 });
 $('#seek').addEventListener('change', () => { dragging = false; });
-function setStartBar(b, seek){
-  startBar = clamp(b | 0 || 1, 1, maxBar()); $('#startBar').value = startBar;
-  if (seek && hasTempo() && run.st === 'idle') audio.currentTime = Math.max(0, barTime(startBar));
-}
-$('#sbMinus').onclick = () => setStartBar(startBar - 1, true);
-$('#sbPlus').onclick = () => setStartBar(startBar + 1, true);
-$('#startBar').addEventListener('change', e => setStartBar(+e.target.value, true));
 $('#btnMute').onclick = () => { userMuted = !userMuted; applyMute(); updateUI(); };
 $('#btnClick').onclick = () => { ensureCtx(); settings.click = !settings.click; saveSettings(); updateUI(); renderTempo(); };
 $('#btnBlink').onclick = () => { settings.blink = !settings.blink; saveSettings(); updateUI(); renderTempo(); };
@@ -838,24 +768,18 @@ async function startRec(){
   if (!isFinite(audio.duration)){ toast('음원을 아직 불러오는 중입니다.'); return; }
   let choice = 'start';
   if (song.events.length > 1){
-    const here = hasTempo() ? `${startBar}마디부터 다시 기록 — 이후 기록은 지워짐` : `지금 위치(${fmt(audio.currentTime)})부터 다시 기록 — 이후 기록은 지워짐`;
-    choice = await ask('넘김 기록을 어디서부터 할까요?', [['처음부터 새로 기록', 'start'], [here, 'here'], ['취소', null]]);
+    choice = await ask('넘김 기록을 어디서부터 할까요?', [['처음부터 새로 기록', 'start'], [`지금 위치(${fmt(audio.currentTime)})부터 다시 기록 — 이후 기록은 지워짐`, 'here'], ['취소', null]]);
     if (!choice) return;
   }
   if (run.st !== 'idle'){ audio.pause(); run = { st: 'idle' }; $('#cnt').hidden = true; }
-  if (hasTempo()){
-    const bar = choice === 'start' ? 1 : startBar;
-    if (choice === 'start') song.events = [{ n: 0, t: 0, top: 0, bottom: 0 }];
-    else { const cut = barTime(bar); song.events = song.events.filter((e, i) => i === 0 || e.t < cut); }
-    mode = 'rec'; override = null; lastIdx = -1; want = null; setView(song.events[idxAt(barTime(bar))]);
-    queueSave(); startPlay(bar); updateUI(); setTimeout(() => showBar(false), 700);
-  } else {
-    const from = choice === 'start' ? 0 : audio.currentTime;
-    if (from === 0){ song.events = [{ n: 0, t: 0, top: 0, bottom: 0 }]; audio.currentTime = 0; }
-    else song.events = song.events.slice(0, idxAt(from) + 1);
-    mode = 'rec'; override = null; lastIdx = -1; want = null; setView(song.events[song.events.length - 1]);
-    queueSave(); run = { st: 'plain' }; applyMute(); audio.play().catch(() => {}); updateUI(); setTimeout(() => showBar(false), 700);
-  }
+  const from = choice === 'start' ? 0 : audio.currentTime;
+  if (from === 0){ song.events = [{ n: 0, t: 0, top: 0, bottom: 0 }]; audio.currentTime = 0; }
+  else song.events = song.events.slice(0, idxAt(from) + 1);
+  mode = 'rec'; override = null; lastIdx = -1; want = null; setView(song.events[song.events.length - 1]);
+  queueSave();
+  if (hasTempo()) startPlay(from);
+  else { run = { st: 'plain' }; applyMute(); audio.play().catch(() => {}); }
+  updateUI(); setTimeout(() => showBar(false), 700);
 }
 async function stopRec(ended){
   if (run.st === 'prep' || run.st === 'count') cancelCount();
@@ -915,7 +839,7 @@ function renderEvents(){
     const r = document.createElement('div'); r.className = 'ev' + (i === cur ? ' now' : '');
     const n = document.createElement('div'); n.className = 'n'; n.textContent = i === 0 ? '시작' : i;
     const info = document.createElement('div'); const tt = document.createElement('div'); tt.className = 'tt';
-    tt.textContent = fmt(e.t, true) + (hasTempo() && i > 0 ? `  ·  ${barAt(e.t)}마디` : '');
+    tt.textContent = fmt(e.t, true);
     const st = document.createElement('div'); st.className = 'st'; st.textContent = label(e); info.append(tt, st);
     const bt = document.createElement('div'); bt.className = 'bt';
     const mk = (txt, act, aria) => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = txt; b.dataset.i = i; b.dataset.a = act; if (aria) b.setAttribute('aria-label', aria); bt.appendChild(b); return b; };
@@ -982,111 +906,56 @@ function renderTempo(){
   const n = cpb(), bx = $('#beats'); bx.textContent = '';
   for (let i = 0; i < n; i++){ const b = document.createElement('button'); b.className = 'beat a' + t.accents[i]; b.dataset.i = i; b.textContent = t.accents[i] === 2 ? '>' : t.accents[i] === 0 ? '×' : i + 1; b.setAttribute('aria-label', `${i + 1}박: ${['무음', '보통', '강세'][t.accents[i]]}`); bx.appendChild(b); }
   $('#unitGlyph').textContent = UNITG[t.unit];
-  if (document.activeElement !== $('#bpmIn')) $('#bpmIn').value = ok ? r1(playBpm()) : '';
-  for (const id of ['#bpmIn', '#bpmMinus', '#bpmPlus', '#tapBtn', '#rateReset', '#calCheck']) $(id).disabled = !ok;
-  $('#tName').textContent = ok ? tempoName(playBpm()) : '—';
-  $('#tRate').textContent = ok ? (Math.abs(rate() - 1) < 0.001 ? '원곡과 같은 빠르기' : `원곡 ${r1(t.bpm)} BPM의 ${Math.round(rate() * 1000) / 10}% — 원곡·넘김·카운트가 함께 바뀜`) : '';
+  if (document.activeElement !== $('#bpmIn')){ $('#bpmIn').value = ok ? r1(t.bpm) : ''; $('#bpmIn').placeholder = '—'; }
+  $('#tName').textContent = ok ? tempoName(t.bpm) : '—';
+  $('#tRate').textContent = ok ? `재생하면 준비 ${settings.prep}초 → ${UNITG[t.unit]} ${r1(t.bpm)}로 2마디 카운트 → 지금 재생 위치부터 시작` : '';
   const sc = $('#sigChips'); sc.textContent = '';
   for (const [a, b] of SIGS){ const x = document.createElement('button'); x.textContent = `${a}/${b}`; x.dataset.sig = `${a}/${b}`; x.classList.toggle('on', t.num === a && t.den === b); sc.appendChild(x); }
   const uc = $('#unitChips'); uc.textContent = '';
   for (const u of ['q', 'e', 'dq']){ const x = document.createElement('button'); x.textContent = UNITG[u]; x.dataset.unit = u; x.setAttribute('aria-label', { q: '4분음표', e: '8분음표', dq: '점4분음표' }[u]); x.classList.toggle('on', t.unit === u); x.disabled = Math.abs(cpbOf(t.num, t.den, u) - Math.round(cpbOf(t.num, t.den, u))) > 1e-6; uc.appendChild(x); }
   $('#tClick').classList.toggle('on', settings.click); $('#tBlink').classList.toggle('on', settings.blink);
   $('#prepVal').textContent = `${settings.prep}초`;
-  $('#oBpm').textContent = t.bpm > 0 ? `${Math.round(t.bpm * 100) / 100}` : '—';
-  $('#oCue').textContent = Number.isFinite(t.cue) ? `${t.cue.toFixed(2)}초` : '—';
-  const pc = $('#pickChips'); pc.textContent = '';
-  for (let i = 0; i <= 3; i++){ const x = document.createElement('button'); x.textContent = i ? `${i}박` : '없음'; x.dataset.pick = i; x.classList.toggle('on', (t.pickup | 0) === i); pc.appendChild(x); }
 }
-function setPlayBpm(p){
-  if (!hasTempo() || !isFinite(p)) return;
-  const t = T(); t.rate = clamp(p / t.bpm, 0.5, 1.5);
-  if (run.st === 'run' || run.st === 'count') { audio.playbackRate = t.rate; run.off = null; }
-  queueSave(); renderTempo(); updateUI();
+function setBpm(p){
+  if (!isFinite(p) || p <= 0) { renderTempo(); return; }
+  const t = ensureTempo(), nb = clamp(Math.round(p * 10) / 10, 20, 400);
+  if (nb === t.bpm){ renderTempo(); return; }
+  t.bpm = nb; retempo(); queueSave(); renderTempo(); updateUI();
 }
 $('#beats').addEventListener('click', e => { const b = e.target.closest('.beat'); if (!b) return; const t = T(), i = +b.dataset.i; t.accents[i] = (t.accents[i] + 2) % 3; queueSave(); renderTempo(); });
 let holdT = 0, holdI = 0;
 function hold(btn, d){
-  const go = () => setPlayBpm(Math.round(playBpm()) + d);
+  const go = () => setBpm((hasTempo() ? Math.round(T().bpm) : 120) + d);
   btn.addEventListener('pointerdown', e => { e.preventDefault(); go(); holdT = setTimeout(() => { holdI = setInterval(go, 70); }, 420); });
   const stop = () => { clearTimeout(holdT); clearInterval(holdI); };
   btn.addEventListener('pointerup', stop); btn.addEventListener('pointerleave', stop); btn.addEventListener('pointercancel', stop);
 }
 hold($('#bpmMinus'), -1); hold($('#bpmPlus'), 1);
-$('#bpmIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0) setPlayBpm(v); else renderTempo(); });
+$('#bpmIn').addEventListener('change', e => setBpm(parseFloat(e.target.value)));
 let taps = [];
 $('#tapBtn').addEventListener('pointerdown', e => {
   e.preventDefault(); const now = performance.now();
   if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
   taps.push(now); if (taps.length > 8) taps.shift();
-  if (taps.length >= 2){ const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); setPlayBpm(60000 / avg); }
+  if (taps.length >= 2){ const avg = (taps[taps.length - 1] - taps[0]) / (taps.length - 1); setBpm(60000 / avg); }
   $('#tapBtn').textContent = `TAP (${taps.length})`; clearTimeout($('#tapBtn')._t); $('#tapBtn')._t = setTimeout(() => $('#tapBtn').textContent = 'TAP', 2000);
 });
 $('#sigChips').addEventListener('click', e => {
   const b = e.target.closest('button[data-sig]'); if (!b) return; const [a, d] = b.dataset.sig.split('/').map(Number), t = T();
   let u = t.unit;
-  if (Math.abs(cpbOf(a, d, u) - Math.round(cpbOf(a, d, u))) > 1e-6){ const nu = 'e'; if (t.bpm > 0) t.bpm = t.bpm * UNITQ[u] / UNITQ[nu]; u = nu; toast('이 박자표에 맞게 박 기준을 8분음표로 바꿨습니다.'); }
+  if (Math.abs(cpbOf(a, d, u) - Math.round(cpbOf(a, d, u))) > 1e-6){ u = 'e'; toast('이 박자표에 맞게 박 기준을 8분음표로 바꿨습니다.'); }
   t.num = a; t.den = d; t.unit = u; const n = Math.round(cpbOf(a, d, u)); t.accents = Array.from({ length: n }, (_, i) => i ? 1 : 2);
-  queueSave(); renderTempo(); updateUI();
+  retempo(); queueSave(); renderTempo(); updateUI();
 });
 $('#unitChips').addEventListener('click', e => {
   const b = e.target.closest('button[data-unit]'); if (!b || b.disabled) return; const t = T(), u = b.dataset.unit; if (u === t.unit) return;
-  if (t.bpm > 0) t.bpm = t.bpm * UNITQ[t.unit] / UNITQ[u];
   t.unit = u; const n = Math.round(cpbOf(t.num, t.den, u)); t.accents = Array.from({ length: n }, (_, i) => i ? 1 : 2);
-  queueSave(); renderTempo(); updateUI();
+  retempo(); queueSave(); renderTempo(); updateUI();
 });
 $('#tClick').onclick = () => $('#btnClick').onclick();
 $('#tBlink').onclick = () => $('#btnBlink').onclick();
 $('#prepMinus').onclick = () => { settings.prep = clamp(settings.prep - 1, 0, 5); saveSettings(); renderTempo(); };
 $('#prepPlus').onclick = () => { settings.prep = clamp(settings.prep + 1, 0, 5); saveSettings(); renderTempo(); };
-$('#tempo .orig').addEventListener('click', e => {
-  const b = e.target.closest('button[data-o]'); if (!b) return; const t = T(), d = +b.dataset.d;
-  if (b.dataset.o === 'bpm'){ if (!(t.bpm > 0)) return; t.bpm = Math.round((t.bpm + d) * 100) / 100; }
-  else { if (!Number.isFinite(t.cue)) return; t.cue = Math.max(0, Math.round((t.cue + d) * 1000) / 1000); }
-  queueSave(); renderTempo(); updateUI();
-});
-$('#pickChips').addEventListener('click', e => { const b = e.target.closest('button[data-pick]'); if (!b) return; T().pickup = +b.dataset.pick; queueSave(); renderTempo(); });
-$('#rateReset').onclick = () => { T().rate = 1; queueSave(); renderTempo(); updateUI(); };
-$('#calCheck').onclick = () => { closeSheets(); ensureCtx(); startPlay(1, { force: true }); setTimeout(() => showBar(false), 500); };
-
-/* ---------- 원곡 템포 맞추기(탭 → 직선 맞춤으로 BPM과 1마디 시각 계산) ---------- */
-function linfit(ts){
-  const n = ts.length, im = (n - 1) / 2, tm = ts.reduce((a, b) => a + b, 0) / n;
-  let sxy = 0, sxx = 0; ts.forEach((t, i) => { sxy += (i - im) * (t - tm); sxx += (i - im) ** 2; });
-  const b = sxy / sxx, a = tm - b * im; let maxRes = 0; ts.forEach((t, i) => { maxRes = Math.max(maxRes, Math.abs(t - (a + b * i))); });
-  return { a, b, maxRes };
-}
-$('#calOpen').onclick = () => {
-  closeSheets(); if (run.st !== 'idle') (run.st === 'run' ? pausePlay() : run.st === 'plain' ? audio.pause() : cancelCount());
-  cal = { taps: [] }; audio.playbackRate = 1; audio.muted = false; $('#cal').hidden = false; calInfo();
-};
-function calInfo(){
-  const n = cal.taps.length; let s = `탭 ${n}번`;
-  if (n >= 4){ const f = linfit(cal.taps); s += ` · 약 ${r1(60 / f.b)} BPM · 1마디 ${f.a.toFixed(2)}초` + (f.maxRes > 0.07 ? ' · 고르지 않음(박을 빠뜨렸으면 ‘다시’)' : ''); }
-  $('#calInfo').textContent = s;
-}
-$('#calPad').addEventListener('pointerdown', e => {
-  e.preventDefault(); if (!cal) return;
-  if (audio.paused){ toast('먼저 재생을 누르세요.'); return; }
-  cal.taps.push(audio.currentTime); calInfo();
-  const p = $('#calPad'); p.classList.add('hit'); setTimeout(() => p.classList.remove('hit'), 80);
-});
-$('#calPlay').onclick = () => { ensureCtx(); if (audio.paused){ audio.playbackRate = 1; audio.muted = false; audio.play().catch(() => {}); } else audio.pause(); };
-$('#calBack5').onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 5); };
-$('#calReset').onclick = () => { cal.taps = []; calInfo(); };
-function closeCal(){ audio.pause(); $('#cal').hidden = true; cal = null; audio.playbackRate = rate(); applyMute(); }
-$('#calCancel').onclick = closeCal;
-$('#calSave').onclick = async () => {
-  if (cal.taps.length < 8){ toast('8번 이상 탭해 주세요.'); return; }
-  const f = linfit(cal.taps);
-  if (!(f.b > 0.15 && f.b < 3)){ toast('박 간격을 계산하지 못했습니다. 다시 탭해 주세요.'); return; }
-  if (f.maxRes > 0.07 && !(await ask('탭 간격이 고르지 않습니다. 박을 빠뜨렸거나 더 친 것 같습니다. 그래도 저장할까요?', [['다시 탭하기', false], ['그래도 저장', true]]))) { cal.taps = []; calInfo(); return; }
-  const t = ensureTempo(); t.bpm = Math.round(60 / f.b * 100) / 100; t.cue = Math.max(0, Math.round(f.a * 1000) / 1000);
-  if (!(t.rate > 0)) t.rate = 1;
-  queueSave(); closeCal(); updateUI(); setStartBar(1, true);
-  $('#tempo').hidden = false; renderTempo();
-  toast(`원곡 ${r1(t.bpm)} BPM · 1마디 ${t.cue.toFixed(2)}초로 저장했습니다. ‘확인 재생’으로 맞는지 들어 보세요.`);
-};
-setInterval(() => { if (cal && !$('#cal').hidden){ $('#calTime').textContent = fmt(audio.currentTime, true); $('#calPlay').textContent = audio.paused ? '재생' : '일시정지'; } }, 100);
 
 /* 전체화면 */
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -1242,8 +1111,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:'){
 $('#ver').textContent = `버전 ${APP_VERSION}`;
 
 /* 시험용 접근점 */
-window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, get run(){ return run; }, get startBar(){ return startBar; }, get settings(){ return settings; }, get gainOn(){ return gainOn; }, get startLat(){ return startLat; },
-  idxAt, geom, step, manual, audio, gaps, rect, getPage, layout, saveNow, linfit, barTime, barAt, clickLog, beatLog, startPlay, setStartBar, nowT, hasTempo, rate, get actx(){ return actx; } };
+window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, get run(){ return run; }, get settings(){ return settings; }, get gainOn(){ return gainOn; }, get startLat(){ return startLat; },
+  idxAt, geom, step, manual, audio, gaps, rect, getPage, layout, saveNow, clickLog, beatLog, startPlay, nowT, hasTempo, ctxNow, get actx(){ return actx; } };
 
 (async () => { const s = await mGet('settings', null); if (s) settings = Object.assign(settings, s); if (settings.startLat >= 0) startLat = settings.startLat; updateUI(); })();
 refreshList(); updateUI(); requestAnimationFrame(tick);
