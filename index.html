@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="악보 넘김">
+<meta name="theme-color" content="#191816">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>드럼 악보 자동 넘김</title>
+<style>
+/* VOICE: 조용한 보면대. 연주 중에는 악보 말고 아무것도 보이지 않는다.
+   IDEA: 무대 위 보면대 — 어두운 받침 위에 놓인 흰 악보 한 장.
+   PICTURE: 악보 그 자체가 화면 전체를 채운다.
+   COLOUR and TYPE: 숯빛 받침, 흰 종이, 기록 중임을 알리는 빨강 하나. 시스템 고딕.
+   LAYOUT: 악보 전면, 조작부는 아래에서 올라오는 유리판 한 장. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f0eb,#151412);--ink:light-dark(#1c1a17,#f0ede7);--mute:light-dark(#6a645b,#a29c93);--line:light-dark(#dbd6cc,#33302b);--card:light-dark(#ffffff,#1f1d1a);--rec:#e5383b;--stand:#191816}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+body{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;border-radius:10px;padding:0 14px}
+button:focus-visible,label:focus-within{outline:3px solid #6aa2ff;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#setup{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:640px;margin:0 auto;padding:max(48px,env(safe-area-inset-top)) 24px 64px}
+h1{font-size:40px;line-height:1.08;margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:17px;margin:40px 0 10px}
+.lead{font-size:17px;color:var(--mute);margin:0 0 28px;max-width:34em}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pick{display:flex;flex-direction:column;gap:2px;padding:18px 18px 16px;border:1.5px dashed var(--line);border-radius:14px;background:var(--card);cursor:pointer;min-height:96px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick b{font-size:17px}
+.pick span{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.pick.ok{border-style:solid;border-color:var(--ink)}
+.primary{margin-top:16px;width:100%;min-height:56px;font-size:17px;font-weight:600;background:var(--ink);color:var(--bg)}
+.mute{color:var(--mute)}.small{font-size:14px}
+ol{padding-left:1.3em;margin:0}ol li{margin:6px 0}
+#songList{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+#songList li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#songList li div{flex:1}
+#songList .t{font-weight:600;overflow-wrap:anywhere}
+#songList .m{font-size:13px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.ghost{border:1px solid var(--line);background:var(--card)}
+.warn{background:light-dark(#fff2d6,#3a2f17);border-radius:10px;padding:10px 14px;font-size:14px;margin:0 0 16px}
+</style>
+<main id="setup">
+  <div class="wrap">
+    <h1>드럼 악보 자동 넘김</h1>
+    <p class="lead">PDF 악보와 MP3를 고르세요. 처음 한 번 들으면서 넘긴 대로, 다음부터는 재생만 누르면 악보가 알아서 넘어갑니다.</p>
+    <p id="installHint" class="warn" hidden>오프라인으로 쓰려면 Safari의 공유 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면의 ‘악보 넘김’ 아이콘으로 여세요.</p>
+    <p id="offlineOK" class="mute small" hidden>✓ 오프라인 사용 준비 완료 — 인터넷 없이도 열립니다.</p>
+    <p id="libWarn" class="warn" hidden>PDF 표시 부품을 불러오지 못했습니다. 인터넷에 연결된 상태에서 앱을 한 번 다시 열어 주세요.</p>
+    <p id="storeWarn" class="warn" hidden>이 화면에서는 브라우저 저장이 막혀 있어 기록이 창을 닫으면 사라집니다. 기록 후 ‘백업 내보내기’로 보관하세요.</p>
+    <div class="picks">
+      <label class="pick" id="pickPdf"><input type="file" id="inPdf" accept="application/pdf,.pdf"><b>PDF 악보</b><span id="namePdf">눌러서 선택</span></label>
+      <label class="pick" id="pickMp3"><input type="file" id="inMp3" accept=".mp3,audio/mpeg,audio/mp3"><b>MP3 음원</b><span id="nameMp3">눌러서 선택</span></label>
+    </div>
+    <button id="go" class="primary" disabled>악보 열기</button>
+    <p id="loadMsg" class="mute small" aria-live="polite"></p>
+
+    <h2>사용 순서</h2>
+    <ol>
+      <li>악보를 연 뒤 화면 <b>가운데</b>를 탭하면 조작부가 나오고 다시 탭하면 숨습니다.</li>
+      <li><b>기록</b>을 누르면 음원이 재생됩니다. 다음 내용이 필요할 때 화면 <b>오른쪽</b>을 탭하세요. 한 번 탭하면 위쪽 절반이 다음 페이지로, 한 번 더 탭하면 아래쪽까지 넘어갑니다. 왼쪽 탭은 한 단계 뒤로 갑니다.</li>
+      <li>D.S.·D.C.처럼 앞으로 돌아갈 때는 조작부의 <b>페이지</b>에서 돌아갈 페이지와 위·아래를 고르면 그 이동도 기록됩니다.</li>
+      <li><b>기록 끝</b>을 누른 뒤에는 재생만 누르면 자동으로 넘어갑니다. 어긋난 곳은 <b>편집</b>에서 0.1초 단위로 고칩니다.</li>
+    </ol>
+
+    <h2>저장된 곡</h2>
+    <ul id="songList"></ul>
+    <p class="mute small">같은 PDF와 MP3를 다시 고르면 저장된 넘김 기록과 분할선이 자동으로 적용됩니다. PDF와 MP3 원본은 저장하지 않습니다.</p>
+
+    <h2>백업</h2>
+    <div class="row">
+      <button class="ghost" id="btnExport">백업 내보내기</button>
+      <label class="ghost pick" style="min-height:44px;padding:10px 14px;flex-direction:row;border-style:solid;border-width:1px;display:inline-flex;align-items:center">백업 불러오기<input type="file" id="inJson" accept=".json,application/json"></label>
+    </div>
+  </div>
+</main>
+
+<style>
+#stage{position:fixed;inset:0;background:var(--stand);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#badge{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;background:var(--rec);color:#fff;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums}
+#flash{position:absolute;top:0;bottom:0;width:18%;pointer-events:none;opacity:0;transition:opacity .35s}
+#flash.on{opacity:1;transition:none}
+#splitTool{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;background:rgba(20,19,17,.88);color:#fff;padding:6px;border-radius:14px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);width:max-content;max-width:calc(100% - 24px)}
+#splitTool span{align-self:center;padding:0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#splitTool button{background:rgba(255,255,255,.1)}
+#splitTool .done{background:#fff;color:#111;font-weight:600}
+#splitHint{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:rgba(20,19,17,.88);color:#fff;font-size:14px;padding:8px 14px;border-radius:999px;pointer-events:none;width:max-content;max-width:calc(100% - 24px)}
+</style>
+<div id="stage" hidden>
+  <canvas id="cv"></canvas>
+  <div id="flash"></div>
+  <div id="badge" hidden>● 기록 중</div>
+  <div id="splitTool" hidden>
+    <button id="spPrev" aria-label="이전 페이지">◀</button><span id="spLabel">1 / 1쪽</span><button id="spNext" aria-label="다음 페이지">▶</button>
+    <button id="spAuto">자동 탐색</button><button id="spDone" class="done">완료</button>
+  </div>
+  <div id="splitHint" hidden>선을 위아래로 끌어 분할 위치를 정하세요. 옅은 띠는 자동으로 찾은 여백입니다.</div>
+</div>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;background:rgba(22,21,19,.9);color:#f2efe9;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:10px max(14px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;z-index:5}
+#bar.show{transform:none}
+.r1{display:flex;align-items:center;gap:12px}
+#btnPlay{width:56px;height:56px;border-radius:50%;background:#f2efe9;color:#141311;font-size:22px;padding:0;flex:none}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+#where{font-size:13px;color:#b8b2a8;white-space:nowrap}
+#seek{flex:1;height:44px;accent-color:#f2efe9}
+.r2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.r2 button{background:rgba(255,255,255,.09);font-size:15px}
+#btnRec.on{background:var(--rec);color:#fff;font-weight:600}
+</style>
+<div id="bar">
+  <div class="r1">
+    <button id="btnPlay" aria-label="재생">▶</button>
+    <div><div id="time">0:00.0 / 0:00</div><div id="where"></div></div>
+    <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="재생 위치">
+  </div>
+  <div class="r2">
+    <button id="btnRec">기록</button>
+    <button id="btnPages">페이지</button>
+    <button id="btnEdit">편집</button>
+    <button id="btnSplit">분할선</button>
+    <button id="btnFull">전체화면</button>
+    <button id="btnBack">곡 변경</button>
+  </div>
+</div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:62%;display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);z-index:8;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.min{max-height:64px}
+.sheet header{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 18px;border-bottom:1px solid var(--line)}
+.sheet header b{flex:1;font-size:17px}
+.sheet .body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.th{display:flex;flex-direction:column;gap:6px}
+.th .pv{position:relative;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);aspect-ratio:0.72}
+.th .pv canvas{width:100%;height:100%;display:block;object-fit:contain}
+.th .pv i{position:absolute;left:0;right:0;border-top:2px dashed #e5383b}
+.th .cur{box-shadow:0 0 0 3px var(--ink)}
+.th .row button{flex:1;padding:0 6px;font-size:14px}
+.ev{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ev .n{color:var(--mute);font-size:13px;text-align:right}
+.ev .tt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.ev .st{font-size:14px;color:var(--mute)}
+.ev .bt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.ev .bt button{min-width:44px;padding:0 8px;font-size:14px}
+.ev.now{background:light-dark(#f4f1ea,#2a2723)}
+@media(max-width:600px){.ev{grid-template-columns:2.2em minmax(0,1fr)}.ev .bt{grid-column:1/-1;justify-content:flex-start}}
+textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:20;padding:20px}
+#modal .box{background:var(--card);color:var(--ink);border-radius:16px;padding:22px;max-width:420px;width:100%}
+#modal p{margin:0 0 16px;font-size:17px}
+#modal .row{flex-direction:column}
+#modal button{width:100%}
+#modal button:first-of-type{background:var(--ink);color:var(--bg);font-weight:600}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(20,19,17,.92);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:30;max-width:calc(100% - 32px);width:max-content;pointer-events:none}
+</style>
+<section id="pages" class="sheet" hidden>
+  <header><b>페이지와 위치 고르기</b><button class="ghost close">닫기</button></header>
+  <div class="body"><p class="mute small" id="pagesHint" style="margin:0 0 12px"></p><div class="grid" id="thumbs"></div></div>
+</section>
+<section id="edit" class="sheet" hidden>
+  <header><b id="editTitle">넘김 기록</b><button class="ghost" id="editMin">접기</button><button class="ghost close">닫기</button></header>
+  <div class="body">
+    <div class="row" style="margin-bottom:8px"><button class="ghost" id="evAdd">지금 시점에 추가</button></div>
+    <p class="mute small" style="margin:0 0 6px">‘지금 시점에 추가’는 현재 재생 시각에, 지금 화면에 보이는 악보 상태를 넘김으로 넣습니다. ‘보기’는 그 시점으로 이동해 악보 상태를 확인합니다.</p>
+    <div id="evList"></div>
+  </div>
+</section>
+<section id="textOut" class="sheet" hidden>
+  <header><b>백업 내용</b><button class="ghost close">닫기</button></header>
+  <div class="body"><p class="mute small" style="margin:0 0 8px">파일 저장이 되지 않아 내용을 보여 드립니다. 복사해 메모 앱 등에 .json으로 보관하세요.</p><textarea id="jsonOut" readonly></textarea><div class="row" style="margin-top:8px"><button class="ghost" id="btnCopy">복사</button></div></div>
+</section>
+<div id="modal" hidden><div class="box"><p id="mMsg"></p><div class="row" id="mBtns"></div></div></div>
+<div id="toast" hidden></div>
+
+<script src="pdf.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const STAND = '#191816';
+const MAXC = 6;
+const lib = window.pdfjsLib;
+if (lib) lib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+else $('#libWarn').hidden = false;
+
+/* ---------- PDF 글꼴·문자표 데이터 (한 파일에 묶음, 필요할 때만 읽음) ---------- */
+let pdfData = null;
+const loadData = () => pdfData || (pdfData = fetch('pdfjs-data.json').then(r => r.json()));
+const b64 = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+class PackedCMapFactory { constructor(){} async fetch({ name }){ const d = await loadData(); if (!d.cmaps[name]) throw new Error('CMap 없음: ' + name); return { cMapData: b64(d.cmaps[name]), compressionType: 1 }; } }
+class PackedFontFactory { constructor(){} async fetch({ filename }){ const d = await loadData(); if (!d.fonts[filename]) throw new Error('글꼴 없음: ' + filename); return b64(d.fonts[filename]); } }
+
+/* ---------- 저장소 (IndexedDB, 실패 시 메모리) ---------- */
+const mem = new Map();
+let storeOK = true, dbp = null;
+function openDB(){
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('drum-score-turner', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'key' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function tx(mode, fn){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction('songs', mode); const req = fn(t.objectStore('songs'));
+    t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+function storeFail(){ if (storeOK){ storeOK = false; $('#storeWarn').hidden = false; toast('브라우저 저장이 막혀 있습니다. 백업 내보내기로 보관하세요.'); } }
+async function sGet(k){ if (storeOK) try { return await tx('readonly', s => s.get(k)); } catch(e){ storeFail(); } return mem.get(k); }
+async function sAll(){ if (storeOK) try { return await tx('readonly', s => s.getAll()); } catch(e){ storeFail(); } return [...mem.values()]; }
+async function sPut(v){ mem.set(v.key, v); if (storeOK) try { await tx('readwrite', s => s.put(v)); } catch(e){ storeFail(); } }
+async function sDel(k){ mem.delete(k); if (storeOK) try { await tx('readwrite', s => s.delete(k)); } catch(e){ storeFail(); } }
+
+/* ---------- 상태 ---------- */
+let pdfFile = null, mp3File = null, pdf = null, pages = [], sizes = [], N = 0;
+let song = null;            // {key,title,events:[{n,t,top,bottom}],splits:{},updatedAt}
+let mode = 'play';          // play | rec | split
+let want = null, shown = null, override = null, lastIdx = -1;
+let W = 0, H = 0, dpr = 1, layoutGen = 0;
+const cache = new Map(), inflight = new Map(), gaps = {}, thumbs = {};
+let renderChain = Promise.resolve();
+const audio = new Audio(); audio.preload = 'auto';
+let audioURL = null, dragging = false, splitPage = 0, wakeLock = null, wakeWarned = false;
+const cv = $('#cv'), ctx = cv.getContext('2d');
+
+const same = (a, b) => !!a && !!b && a.top === b.top && a.bottom === b.bottom;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const maxStage = () => 2 * (N - 1);
+const fromStage = s => ({ top: (s + 1) >> 1, bottom: s >> 1 });
+const label = st => st.top === st.bottom ? `${st.top + 1}쪽 전체` : `위 ${st.top + 1}쪽 · 아래 ${st.bottom + 1}쪽`;
+function fmt(t, dec){ if (!isFinite(t)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return dec ? `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}` : `${m}:${String(Math.floor(s)).padStart(2, '0')}`; }
+
+/* ---------- 알림·대화상자 ---------- */
+let toastT = 0;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
+function ask(msg, btns){
+  return new Promise(res => {
+    $('#mMsg').textContent = msg; const box = $('#mBtns'); box.textContent = '';
+    for (const [txt, val] of btns){ const b = document.createElement('button'); b.className = 'ghost'; b.textContent = txt; b.onclick = () => { $('#modal').hidden = true; res(val); }; box.appendChild(b); }
+    $('#modal').hidden = false;
+  });
+}
+
+/* ---------- 파일 선택 화면 ---------- */
+function pickName(f){ return f ? `${f.name} · ${(f.size / 1048576).toFixed(1)}MB` : '눌러서 선택'; }
+$('#inPdf').onchange = e => { pdfFile = e.target.files[0] || null; $('#namePdf').textContent = pickName(pdfFile); $('#pickPdf').classList.toggle('ok', !!pdfFile); $('#go').disabled = !(pdfFile && mp3File && lib); };
+$('#inMp3').onchange = e => { mp3File = e.target.files[0] || null; $('#nameMp3').textContent = pickName(mp3File); $('#pickMp3').classList.toggle('ok', !!mp3File); $('#go').disabled = !(pdfFile && mp3File && lib); };
+$('#go').onclick = () => openSong().catch(err => { console.error(err); $('#loadMsg').textContent = '열지 못했습니다: ' + (err && err.message || err); });
+
+async function refreshList(){
+  const list = (await sAll()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const ul = $('#songList'); ul.textContent = '';
+  if (!list.length){ const li = document.createElement('li'); li.className = 'mute small'; li.textContent = '아직 저장된 곡이 없습니다.'; ul.appendChild(li); return; }
+  for (const s of list){
+    const li = document.createElement('li'), d = document.createElement('div');
+    const t = document.createElement('div'); t.className = 't'; t.textContent = s.title || s.key;
+    const m = document.createElement('div'); m.className = 'm';
+    m.textContent = `PDF ${s.pdfName || '?'} · 넘김 ${Math.max(0, (s.events || []).length - 1)}회 · ${s.updatedAt ? new Date(s.updatedAt).toLocaleDateString('ko-KR') : ''}`;
+    d.append(t, m);
+    const b = document.createElement('button'); b.className = 'ghost'; b.textContent = '삭제';
+    b.onclick = async () => { if (await ask(`‘${s.title}’의 넘김 기록을 삭제할까요?`, [['삭제', true], ['취소', false]])){ await sDel(s.key); refreshList(); } };
+    li.append(d, b); ul.appendChild(li);
+  }
+}
+
+function sanitize(s){
+  const ev = (Array.isArray(s.events) ? s.events : []).filter(e => e && isFinite(e.t) && Number.isInteger(e.top) && Number.isInteger(e.bottom))
+    .map((e, i) => ({ n: Number.isFinite(e.n) ? e.n : i, t: Math.max(0, +e.t), top: clamp(e.top, 0, N - 1), bottom: clamp(e.bottom, 0, N - 1) }))
+    .filter(e => e.top === e.bottom || e.top === e.bottom + 1);
+  ev.sort((a, b) => a.t - b.t || a.n - b.n);
+  if (!ev.length || ev[0].t > 0) ev.unshift({ n: -1, t: 0, top: 0, bottom: 0 });
+  ev[0].t = 0;
+  s.events = ev; s.events.forEach((e, i) => e.n = i);
+  if (!s.splits || typeof s.splits !== 'object') s.splits = {};
+  for (const k of Object.keys(s.splits)){ const v = +s.splits[k]; if (!(v > 0.02 && v < 0.98) || +k >= N) delete s.splits[k]; else s.splits[k] = v; }
+  return s;
+}
+
+async function openSong(){
+  $('#go').disabled = true; $('#loadMsg').textContent = '악보를 여는 중…';
+  try {
+    const buf = new Uint8Array(await pdfFile.arrayBuffer());
+    const task = lib.getDocument({ data: buf, isEvalSupported: false, useWorkerFetch: false, CMapReaderFactory: PackedCMapFactory, StandardFontDataFactory: PackedFontFactory });
+    pdf = await task.promise; N = pdf.numPages; pages = []; sizes = [];
+    for (let i = 0; i < N; i++){ const p = await pdf.getPage(i + 1); const v = p.getViewport({ scale: 1 }); pages.push(p); sizes.push({ w: v.width, h: v.height }); }
+  } finally { $('#go').disabled = !(pdfFile && mp3File); }
+  for (const k in gaps) delete gaps[k]; for (const k in thumbs) delete thumbs[k];
+  if (audioURL) URL.revokeObjectURL(audioURL);
+  audioURL = URL.createObjectURL(mp3File); audio.src = audioURL; audio.load();
+  const key = `${mp3File.name}|${mp3File.size}::${pdfFile.name}|${pdfFile.size}`;
+  const saved = await sGet(key);
+  song = sanitize(saved ? JSON.parse(JSON.stringify(saved)) : { key, title: mp3File.name.replace(/\.[^.]+$/, ''), pdfName: pdfFile.name, mp3Name: mp3File.name, events: [], splits: {} });
+  song.key = key; song.pdfName = pdfFile.name; song.mp3Name = mp3File.name;
+  $('#loadMsg').textContent = '';
+  $('#setup').hidden = true; $('#stage').hidden = false;
+  mode = 'play'; override = null; lastIdx = -1; want = null; shown = null;
+  layout(); showBar(true);
+  toast(saved ? `저장된 기록을 불러왔습니다 (넘김 ${song.events.length - 1}회)` : '새 곡입니다. 조작부의 ‘기록’으로 넘김을 기록하세요.');
+}
+
+/* ---------- 저장 ---------- */
+let saveT = 0;
+function queueSave(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
+function saveNow(){ clearTimeout(saveT); if (!song) return; song.events.forEach((e, i) => e.n = i); song.updatedAt = Date.now(); return sPut(JSON.parse(JSON.stringify(song))); }
+
+/* ---------- 배치와 렌더링 ---------- */
+function rect(i){ const s = sizes[i], k = Math.min(W / s.w, H / s.h), w = s.w * k, h = s.h * k; return { x: (W - w) / 2, y: (H - h) / 2, w, h }; }
+function layout(){
+  W = $('#stage').clientWidth; H = $('#stage').clientHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  layoutGen++;
+  for (const c of cache.values()){ c.width = c.height = 0; }
+  cache.clear(); inflight.clear(); shown = null;
+  if (mode === 'split') drawSplit(); else if (want) requestDraw(); else if (song) setView(song.events[0]);
+}
+function getPage(i){
+  if (cache.has(i)){ const c = cache.get(i); cache.delete(i); cache.set(i, c); return Promise.resolve(c); }
+  if (inflight.has(i)) return inflight.get(i);
+  const gen = layoutGen;
+  const p = renderChain = renderChain.then(async () => {
+    if (gen !== layoutGen) return null;
+    const r = rect(i), k = r.w * dpr / sizes[i].w, vp = pages[i].getViewport({ scale: k });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pages[i].render({ canvasContext: x, viewport: vp }).promise;
+    if (!gaps[i]) gaps[i] = findGaps(c);
+    if (gen !== layoutGen){ c.width = c.height = 0; return null; }
+    cache.set(i, c); evict(); return c;
+  }).catch(e => { console.error(e); return null; });
+  inflight.set(i, p); p.then(() => { if (inflight.get(i) === p) inflight.delete(i); });
+  return p;
+}
+function evict(){
+  const keep = new Set(want ? [want.top, want.bottom] : []);
+  for (const k of [...cache.keys()]){ if (cache.size <= MAXC) break; if (keep.has(k)) continue; const c = cache.get(k); c.width = c.height = 0; cache.delete(k); }
+}
+/* 가로로 잉크가 거의 없는 줄을 여백으로 본다(오선은 가로 전체가 검어 여백이 되지 않음) */
+function findGaps(c){
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, lim = w * 0.004, blank = new Uint8Array(h);
+  for (let y = 0; y < h; y++){ let ink = 0, o = y * w * 4; for (let x = 0; x < w; x++, o += 4){ ink += 1 - (d[o] * .3 + d[o + 1] * .59 + d[o + 2] * .11) / 255; } blank[y] = ink <= lim ? 1 : 0; }
+  const runs = []; let s = -1;
+  for (let y = 0; y <= h; y++){ if (y < h && blank[y]){ if (s < 0) s = y; } else if (s >= 0){ runs.push([s / h, y / h]); s = -1; } }
+  return runs;
+}
+function autoSplit(i){
+  let best = null, bs = 1e9;
+  for (const [a, b] of gaps[i] || []){
+    if (a <= 0.001 || b >= 0.999) continue;
+    const len = b - a, c = (a + b) / 2;
+    if (len < 0.01 || c < 0.2 || c > 0.8) continue;
+    const sc = Math.abs(c - 0.5) - len * 0.8; if (sc < bs){ bs = sc; best = c; }
+  }
+  return best == null ? 0.5 : best;
+}
+function splitOf(i){ let v = song.splits[i]; if (v == null){ if (!gaps[i]) return 0.5; v = song.splits[i] = autoSplit(i); queueSave(); } return v; }
+const snap = y => Math.round(y * dpr) / dpr;
+/* 혼합 상태의 화면 경계: by(아래 페이지 분할선)와 ct(위 페이지에서 그 위쪽 가장 가까운 여백) */
+function geom(st){
+  const rb = rect(st.bottom), by = snap(rb.y + splitOf(st.bottom) * rb.h);
+  if (st.top === st.bottom) return { by, ct: by };
+  const rt = rect(st.top); let best = -1;
+  for (const [a, b] of gaps[st.top] || []){ const c = rt.y + (a + b) / 2 * rt.h; if (c <= by && c > best) best = c; }
+  const ct = best > rt.y ? snap(Math.min(by, best)) : by;
+  return { by, ct };
+}
+function clipDraw(c, r, y0, y1){ if (y1 <= y0) return; ctx.save(); ctx.beginPath(); ctx.rect(0, y0, W, y1 - y0); ctx.clip(); ctx.drawImage(c, r.x, r.y, r.w, r.h); ctx.restore(); }
+function draw(st){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = STAND; ctx.fillRect(0, 0, W, H);
+  const B = st.bottom, T = st.top, rb = rect(B);
+  if (T === B){ ctx.drawImage(cache.get(B), rb.x, rb.y, rb.w, rb.h); }
+  else {
+    const rt = rect(T), { by, ct } = geom(st);
+    clipDraw(cache.get(B), rb, by, H);
+    clipDraw(cache.get(T), rt, 0, ct);
+    if (ct < by){ ctx.fillStyle = '#fff'; ctx.fillRect(rt.x, ct, rt.w, by - ct); }
+    ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.lineWidth = 1; ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(rb.x + rb.w * 0.03, by - 0.5); ctx.lineTo(rb.x + rb.w * 0.97, by - 0.5); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+let drawToken = 0;
+function setView(st){ if (same(want, st)) return; want = { top: st.top, bottom: st.bottom }; requestDraw(); updateWhere(); }
+async function requestDraw(){
+  const tok = ++drawToken, target = want, gen = layoutGen;
+  const cs = await Promise.all([...new Set([target.top, target.bottom])].map(getPage));
+  if (tok !== drawToken || gen !== layoutGen || mode === 'split') return;
+  if (cs.some(c => !c) || !cache.has(target.top) || !cache.has(target.bottom)){ setTimeout(() => { if (tok === drawToken) requestDraw(); }, 30); return; }
+  draw(target); shown = target; prefetch();
+}
+function prefetch(){
+  if (!want) return; const s = want.top + want.bottom, set = new Set();
+  for (const d of [1, 2, -1]){ const st = fromStage(clamp(s + d, 0, maxStage())); set.add(st.top); set.add(st.bottom); }
+  if (song && mode === 'play'){ const i = idxAt(audio.currentTime); for (let k = i + 1; k < Math.min(i + 3, song.events.length); k++){ set.add(song.events[k].top); set.add(song.events[k].bottom); } }
+  for (const p of set) if (!cache.has(p) && !inflight.has(p)) getPage(p);
+}
+
+/* ---------- 시간 → 악보 상태 ---------- */
+function idxAt(t){ const e = song.events; let lo = 0, hi = e.length - 1, r = 0; while (lo <= hi){ const m = (lo + hi) >> 1; if (e[m].t <= t + 1e-4){ r = m; lo = m + 1; } else hi = m - 1; } return r; }
+function tick(){
+  if (song && !$('#stage').hidden){
+    if (mode === 'play'){
+      const i = idxAt(audio.currentTime);
+      if (i !== lastIdx){ lastIdx = i; override = null; }
+      setView(override || song.events[i]);
+    }
+    updateTime();
+  }
+  requestAnimationFrame(tick);
+}
+audio.addEventListener('seeking', () => { override = null; lastIdx = -1; });
+
+/* ---------- 수동 조작 ---------- */
+function step(d){ const cur = want || fromStage(0); return fromStage(clamp(cur.top + cur.bottom + d, 0, maxStage())); }
+function manual(st){
+  if (!song) return;
+  if (same(st, want)) return;
+  if (mode === 'rec'){ song.events.push({ n: song.events.length, t: audio.currentTime, top: st.top, bottom: st.bottom }); song.events.sort((a, b) => a.t - b.t || a.n - b.n); queueSave(); }
+  else override = st;
+  setView(st);
+}
+function flash(side){ const f = $('#flash'); f.style.left = side < 0 ? '0' : ''; f.style.right = side > 0 ? '0' : ''; f.style.background = `linear-gradient(${side < 0 ? 'to right' : 'to left'},${mode === 'rec' ? 'rgba(229,56,59,.35)' : 'rgba(255,255,255,.22)'},transparent)`; f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
+let pd = null;
+$('#stage').addEventListener('pointerdown', e => { pd = { x: e.clientX, y: e.clientY }; if (mode === 'split'){ splitDrag(e); } });
+$('#stage').addEventListener('pointermove', e => { if (mode === 'split' && pd) splitDrag(e); });
+$('#stage').addEventListener('pointerup', e => {
+  const p = pd; pd = null; if (!p || mode === 'split') return;
+  if (e.target.closest('#splitTool')) return;
+  if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 24) return;
+  const fx = e.clientX / W;
+  if (fx < 0.3){ manual(step(-1)); flash(-1); }
+  else if (fx > 0.7){ manual(step(1)); flash(1); }
+  else showBar(!$('#bar').classList.contains('show'));
+});
+
+/* ---------- 조작부 ---------- */
+function showBar(on){ $('#bar').classList.toggle('show', on); }
+let lastTimeTxt = '';
+function updateTime(){
+  const d = audio.duration, t = audio.currentTime, txt = `${fmt(t, true)} / ${fmt(d)}`;
+  if (txt !== lastTimeTxt){ lastTimeTxt = txt; $('#time').textContent = txt; if (mode === 'rec') $('#badge').textContent = `● 기록 중 ${fmt(t)}`; }
+  if (!dragging && isFinite(d) && d > 0) $('#seek').value = Math.round(t / d * 1000);
+}
+function updateWhere(){ $('#where').textContent = want ? label(want) + (override && mode === 'play' ? ' (수동)' : '') : ''; }
+function updateUI(){
+  $('#btnPlay').textContent = audio.paused ? '▶' : '❚❚'; $('#btnPlay').setAttribute('aria-label', audio.paused ? '재생' : '일시정지');
+  const rec = mode === 'rec';
+  $('#btnRec').textContent = rec ? '기록 끝' : '기록'; $('#btnRec').classList.toggle('on', rec);
+  $('#badge').hidden = !rec; $('#seek').disabled = rec;
+  for (const id of ['#btnEdit', '#btnSplit', '#btnBack']) $(id).disabled = rec;
+  $('#btnFull').textContent = fsEl() ? '전체화면 끝' : '전체화면';
+}
+async function play(){ try { await audio.play(); } catch(e){ toast('재생을 시작하지 못했습니다. 재생 버튼을 다시 눌러 주세요.'); } }
+$('#btnPlay').onclick = () => { if (audio.paused) play().then(() => { if (!audio.paused) setTimeout(() => showBar(false), 900); }); else audio.pause(); };
+audio.addEventListener('play', () => { updateUI(); lockWake(); });
+audio.addEventListener('pause', () => { updateUI(); unlockWake(); });
+audio.addEventListener('ended', () => { updateUI(); unlockWake(); if (mode === 'rec') stopRec(true); });
+audio.addEventListener('loadedmetadata', updateTime);
+$('#seek').addEventListener('input', e => { dragging = true; if (isFinite(audio.duration)) audio.currentTime = e.target.value / 1000 * audio.duration; });
+$('#seek').addEventListener('change', () => { dragging = false; });
+
+$('#btnRec').onclick = () => mode === 'rec' ? stopRec(false) : startRec();
+async function startRec(){
+  if (!isFinite(audio.duration)){ toast('음원을 아직 불러오는 중입니다.'); return; }
+  let from = 0;
+  if (song.events.length > 1){
+    const c = await ask('넘김 기록을 어디서부터 할까요?', [['처음부터 새로 기록', 'start'], [`지금 위치(${fmt(audio.currentTime)})부터 다시 기록 — 이후 기록은 지워짐`, 'here'], ['취소', null]]);
+    if (!c) return; if (c === 'here') from = audio.currentTime;
+  }
+  if (from === 0){ song.events = [{ n: 0, t: 0, top: 0, bottom: 0 }]; audio.currentTime = 0; }
+  else song.events = song.events.slice(0, idxAt(from) + 1);
+  mode = 'rec'; override = null; lastIdx = -1; want = null; setView(song.events[song.events.length - 1]);
+  queueSave(); updateUI(); await play(); setTimeout(() => showBar(false), 900);
+}
+function stopRec(ended){
+  mode = 'play'; override = null; lastIdx = -1; saveNow(); updateUI();
+  toast(`기록을 저장했습니다 · 넘김 ${song.events.length - 1}회${ended ? ' (음원 끝)' : ''}`);
+}
+
+/* 페이지 고르기 */
+$('#btnPages').onclick = openPages;
+function getThumb(i){
+  if (thumbs[i]) return Promise.resolve(thumbs[i]);
+  return thumbs[i] = (renderChain = renderChain.then(async () => {
+    const k = 300 / sizes[i].w, vp = pages[i].getViewport({ scale: k }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pages[i].render({ canvasContext: x, viewport: vp }).promise;
+    return c;
+  }));
+}
+function openPages(){
+  closeSheets(); $('#pages').hidden = false;
+  $('#pagesHint').textContent = mode === 'rec' ? '고른 위치로 이동하면서 그 시점이 기록됩니다. 빨간 점선은 위·아래를 나누는 분할선입니다.' : '지금은 기록 중이 아니므로 임시 이동만 합니다. 빨간 점선은 위·아래를 나누는 분할선입니다.';
+  const g = $('#thumbs'); g.textContent = '';
+  for (let i = 0; i < N; i++){
+    const th = document.createElement('div'); th.className = 'th';
+    const pv = document.createElement('div'); pv.className = 'pv'; if (want && (want.top === i || want.bottom === i)) pv.classList.add('cur');
+    pv.style.aspectRatio = `${sizes[i].w} / ${sizes[i].h}`;
+    const line = document.createElement('i'); pv.appendChild(line);
+    const cap = document.createElement('div'); cap.className = 'small mute'; cap.textContent = `${i + 1}쪽`;
+    const row = document.createElement('div'); row.className = 'row';
+    const bTop = document.createElement('button'); bTop.className = 'ghost'; bTop.textContent = '위쪽부터';
+    const bBot = document.createElement('button'); bBot.className = 'ghost'; bBot.textContent = '아래쪽부터';
+    bTop.onclick = () => choosePage({ top: i, bottom: i });
+    bBot.onclick = () => choosePage(i < N - 1 ? { top: i + 1, bottom: i } : { top: i, bottom: i });
+    row.append(bTop, bBot); th.append(pv, cap, row); g.appendChild(th);
+    getThumb(i).then(c => { const v = document.createElement('canvas'); v.width = c.width; v.height = c.height; v.getContext('2d').drawImage(c, 0, 0); pv.prepend(v); line.style.top = (splitOf(i) * 100) + '%'; });
+  }
+}
+function choosePage(st){ closeSheets(); manual(st); toast((mode === 'rec' ? '기록: ' : '임시 이동: ') + label(st)); }
+
+/* 넘김 기록 편집 */
+$('#btnEdit').onclick = () => { closeSheets(); audio.pause(); $('#edit').hidden = false; $('#edit').classList.remove('min'); $('#editMin').textContent = '접기'; renderEvents(); };
+$('#editMin').onclick = () => { const m = $('#edit').classList.toggle('min'); $('#editMin').textContent = m ? '펼치기' : '접기'; };
+function renderEvents(){
+  const box = $('#evList'); box.textContent = ''; $('#editTitle').textContent = `넘김 기록 (${song.events.length - 1}회)`;
+  const cur = idxAt(audio.currentTime);
+  song.events.forEach((e, i) => {
+    const r = document.createElement('div'); r.className = 'ev' + (i === cur ? ' now' : '');
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = i === 0 ? '시작' : i;
+    const info = document.createElement('div'); const tt = document.createElement('div'); tt.className = 'tt'; tt.textContent = fmt(e.t, true);
+    const st = document.createElement('div'); st.className = 'st'; st.textContent = label(e); info.append(tt, st);
+    const bt = document.createElement('div'); bt.className = 'bt';
+    const mk = (txt, act, aria) => { const b = document.createElement('button'); b.className = 'ghost'; b.textContent = txt; b.dataset.i = i; b.dataset.a = act; if (aria) b.setAttribute('aria-label', aria); bt.appendChild(b); return b; };
+    mk('보기', 'view');
+    if (i > 0){ mk('−1', '-1', '1초 앞으로'); mk('−0.1', '-0.1', '0.1초 앞으로'); mk('+0.1', '0.1', '0.1초 뒤로'); mk('+1', '1', '1초 뒤로'); mk('삭제', 'del'); }
+    r.append(n, info, bt); box.appendChild(r);
+  });
+}
+$('#evList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i, a = b.dataset.a, ev = song.events[i]; if (!ev) return;
+  if (a === 'view'){ audio.pause(); audio.currentTime = ev.t + 0.001; $('#edit').classList.add('min'); $('#editMin').textContent = '펼치기'; setTimeout(renderEvents, 60); return; }
+  if (a === 'del'){ song.events.splice(i, 1); }
+  else { ev.t = clamp(Math.round((ev.t + +a) * 10) / 10, 0.1, isFinite(audio.duration) ? audio.duration : 1e6); song.events.sort((x, y) => x.t - y.t || x.n - y.n); }
+  song.events.forEach((x, k) => x.n = k); lastIdx = -1; override = null; queueSave(); renderEvents();
+});
+$('#evAdd').onclick = () => {
+  const t = audio.currentTime; if (t <= 0.05){ toast('시작 지점에는 추가할 수 없습니다. 재생 위치를 옮긴 뒤 추가하세요.'); return; }
+  const st = want || song.events[0];
+  song.events.push({ n: song.events.length, t: Math.round(t * 10) / 10, top: st.top, bottom: st.bottom });
+  song.events.sort((x, y) => x.t - y.t || x.n - y.n); song.events.forEach((x, k) => x.n = k);
+  lastIdx = -1; override = null; queueSave(); renderEvents(); toast(`추가: ${fmt(t, true)} · ${label(st)}`);
+};
+
+/* 분할선 */
+$('#btnSplit').onclick = () => { closeSheets(); audio.pause(); mode = 'split'; splitPage = want ? want.bottom : 0; showBar(false); $('#splitTool').hidden = false; $('#splitHint').hidden = false; drawSplit(); };
+$('#spPrev').onclick = e => { e.stopPropagation(); splitPage = clamp(splitPage - 1, 0, N - 1); drawSplit(); };
+$('#spNext').onclick = e => { e.stopPropagation(); splitPage = clamp(splitPage + 1, 0, N - 1); drawSplit(); };
+$('#spAuto').onclick = e => { e.stopPropagation(); if (gaps[splitPage]){ song.splits[splitPage] = autoSplit(splitPage); queueSave(); drawSplit(); toast('여백을 다시 찾았습니다.'); } };
+$('#spDone').onclick = e => { e.stopPropagation(); mode = 'play'; $('#splitTool').hidden = true; $('#splitHint').hidden = true; lastIdx = -1; override = null; shown = null; saveNow(); if (want) requestDraw(); updateUI(); showBar(true); };
+for (const id of ['#splitTool']) $(id).addEventListener('pointerdown', e => e.stopPropagation());
+async function drawSplit(){
+  const p = splitPage, gen = layoutGen; const c = await getPage(p);
+  if (mode !== 'split' || p !== splitPage || gen !== layoutGen) return; if (!c){ setTimeout(drawSplit, 30); return; }
+  const r = rect(p), s = splitOf(p), y = snap(r.y + s * r.h);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = STAND; ctx.fillRect(0, 0, W, H); ctx.drawImage(c, r.x, r.y, r.w, r.h);
+  ctx.fillStyle = "rgba(70,140,255,.07)";
+  for (const [a, b] of gaps[p] || []) if (b - a >= 0.01 && a > 0.001 && b < 0.999) ctx.fillRect(r.x, r.y + a * r.h, r.w, (b - a) * r.h);
+  ctx.fillStyle = 'rgba(229,56,59,.10)'; ctx.fillRect(r.x, r.y, r.w, y - r.y);
+  ctx.strokeStyle = '#e5383b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w, y); ctx.stroke();
+  ctx.fillStyle = '#e5383b'; ctx.font = '600 14px -apple-system,sans-serif'; ctx.fillText('위쪽', r.x + 10, y - 10); ctx.fillText('아래쪽', r.x + 10, y + 22);
+  $('#spLabel').textContent = `${p + 1} / ${N}쪽`;
+}
+function splitDrag(e){
+  if (e.target.closest && e.target.closest('#splitTool')) return;
+  const r = rect(splitPage); let f = clamp((e.clientY - r.y) / r.h, 0.05, 0.95);
+  for (const [a, b] of gaps[splitPage] || []){ const c = (a + b) / 2; if (b - a >= 0.006 && Math.abs(c - f) < 0.012){ f = c; break; } }
+  song.splits[splitPage] = f; queueSave(); drawSplit();
+}
+
+/* 전체화면 */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+$('#btnFull').onclick = async () => {
+  try {
+    if (fsEl()){ await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); return; }
+    const el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn) throw new Error('unsupported');
+    await fn.call(el);
+  } catch(e){ toast('전체화면을 쓸 수 없습니다. 홈 화면에 추가한 아이콘으로 열면 항상 전체화면입니다.'); }
+};
+let rT = 0;
+const relayout = () => { updateUI(); clearTimeout(rT); rT = setTimeout(() => { if (song && !$('#stage').hidden) layout(); }, 180); };
+window.addEventListener('resize', relayout);
+document.addEventListener('fullscreenchange', relayout); document.addEventListener('webkitfullscreenchange', relayout);
+
+/* 화면 꺼짐 방지 */
+async function lockWake(){
+  if (!('wakeLock' in navigator)){ if (!wakeWarned){ wakeWarned = true; toast('화면 꺼짐 방지를 지원하지 않는 환경입니다. 설정 > 디스플레이 및 밝기 > 자동 잠금을 ‘안 함’으로 바꿔 주세요.'); } return; }
+  try { if (!wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } }
+  catch(e){ if (!wakeWarned){ wakeWarned = true; toast('화면 꺼짐 방지를 켜지 못했습니다. 자동 잠금을 ‘안 함’으로 바꿔 주세요.'); } }
+}
+function unlockWake(){ if (wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !audio.paused) lockWake(); });
+
+/* 시트·곡 변경 */
+function closeSheets(){ for (const s of document.querySelectorAll('.sheet')) s.hidden = true; }
+for (const b of document.querySelectorAll('.sheet .close')) b.onclick = closeSheets;
+$('#btnBack').onclick = async () => { audio.pause(); await saveNow(); closeSheets(); $('#stage').hidden = true; showBar(false); $('#setup').hidden = false; refreshList(); };
+
+/* 백업 */
+$('#btnExport').onclick = async () => {
+  const songs = await sAll(); if (!songs.length){ toast('내보낼 기록이 없습니다.'); return; }
+  const json = JSON.stringify({ app: 'drum-score-turner', version: 1, exportedAt: new Date().toISOString(), songs }, null, 1);
+  const d = new Date(), name = `drum-turner-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+  const blob = new Blob([json], { type: 'application/json' });
+  try {
+    const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){ await navigator.share({ files: [file], title: '드럼 악보 넘김 백업' }); toast('공유 화면에서 ‘파일에 저장’을 고르면 보관됩니다.'); return; }
+  } catch(e){ if (e && e.name === 'AbortError'){ toast('내보내기를 취소했습니다.'); return; } }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast('백업 파일을 내려받았습니다.'); return;
+  } catch(e){}
+  $('#jsonOut').value = json; closeSheets(); $('#textOut').hidden = false;
+};
+$('#btnCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#jsonOut').value); toast('복사했습니다.'); } catch(e){ $('#jsonOut').select(); toast('복사가 막혀 있습니다. 내용을 길게 눌러 복사하세요.'); } };
+$('#inJson').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let data; try { data = JSON.parse(await f.text()); } catch(err){ toast('JSON 파일을 읽지 못했습니다.'); return; }
+  const list = (data && Array.isArray(data.songs)) ? data.songs.filter(s => s && typeof s.key === 'string' && Array.isArray(s.events)) : [];
+  if (!list.length){ toast('이 파일에는 넘김 기록이 없습니다.'); return; }
+  for (const s of list) await sPut(s);
+  toast(`기록 ${list.length}곡을 불러왔습니다.`); refreshList();
+};
+
+/* 시험용 접근점 */
+window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, idxAt, geom, step, manual, audio, gaps, rect, getPage, layout, saveNow };
+
+const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIPad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+if (standalone) $('#btnFull').hidden = true;
+else if (isIPad) $('#installHint').hidden = false;
+if ('serviceWorker' in navigator && location.protocol !== 'file:'){
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller) toast('새 버전을 받았습니다. 앱을 완전히 닫았다가 다시 열면 적용됩니다.'); }); });
+  }).catch(e => console.warn('서비스 워커 등록 실패', e));
+  navigator.serviceWorker.ready.then(() => { $('#offlineOK').hidden = false; });
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+refreshList(); updateUI(); requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
