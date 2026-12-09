@@ -2,7 +2,7 @@
    앱 파일을 처음 열 때 모두 저장해 두고, 이후에는 인터넷 없이 저장본으로 엽니다.
    앱을 고친 뒤에는 VERSION 이름을 바꿔야 아이패드가 새 파일을 받습니다.
    (악보·음원·넘김 기록은 이 저장본과 별개의 공간에 있어 업데이트해도 지워지지 않습니다.) */
-const VERSION = 'drum-turner-v2.4.0';
+const VERSION = 'drum-turner-v3.0.0';
 const FILES = [
   './',
   './index.html',
@@ -12,7 +12,16 @@ const FILES = [
   './manifest.webmanifest',
   './icon-180.png',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './analysis-worker.js',
+  './run.js',
+  './scoreparse.js',
+  './extract.js',
+  './align.js',
+  './mupdf.js',
+  './mupdf-wasm.js',
+  './mupdf-wasm.wasm',
+  './LICENSE-mupdf.txt'
 ];
 
 self.addEventListener('install', event => {
