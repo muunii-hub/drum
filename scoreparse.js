@@ -158,9 +158,13 @@ export function parseScore(mupdf, bytes, opts = {}) {
           let num = null;
           if (hbar) {
             const cx = (xa + xb) / 2;
-            const cand = glyphs.filter(g => /^[0-9]$/.test(g.ch) && Math.abs(g.x - cx) < 0.25 * (xb - xa) && st.top - 4 * sp_ < g.y && g.y < st.top).map(g => ({ s: g.ch, x: g.x }));
-            for (const t of texts) if (isDigit(t.t) && Math.abs((t.x0 + t.x1) / 2 - cx) < 0.25 * (xb - xa) && st.top - 4 * sp_ < t.y1 && t.y1 < st.top + 0.5 * sp_) cand.push({ s: t.t, x: t.x0 });
-            if (cand.length) num = parseInt(cand.sort((p, q) => p.x - q.x).map(c => c.s).join(''), 10);
+            let cand = glyphs.filter(g => /^[0-9]$/.test(g.ch) && Math.abs(g.x - cx) < 0.25 * (xb - xa) && st.top - 4 * sp_ < g.y && g.y < st.top).map(g => ({ s: g.ch, x: g.x, y: g.y }));
+            for (const t of texts) if (isDigit(t.t) && Math.abs((t.x0 + t.x1) / 2 - cx) < 0.25 * (xb - xa) && st.top - 4 * sp_ < t.y1 && t.y1 < st.top + 0.5 * sp_) cand.push({ s: t.t, x: t.x0, y: t.y1 });
+            if (cand.length){
+              /* 오선에 가장 가까운 줄의 숫자만(위쪽 템포 숫자 등과 섞이지 않게) */
+              const ym = Math.max(...cand.map(c => c.y)); cand = cand.filter(c => Math.abs(c.y - ym) < 0.6 * sp_);
+              num = parseInt(cand.sort((p, q) => p.x - q.x).map(c => c.s).join(''), 10);
+            }
           }
           const clefs = sg.filter(g => g.x < xa + 6 * st.sp && !HEADS.has(g.ch) && !RESTS.has(g.ch) && Math.abs((g.y - st.top) / st.sp - 2) <= 1.6);
           per.push({ heads, rests: rests.length, restx: rests.map(g => Math.round(g.x * 10) / 10), mm: hbar ? num : null, hbar, clefx: clefs.length ? Math.max(...clefs.map(g => g.x1)) : null });

@@ -16,7 +16,7 @@ export function runAnalysis(mupdf, pdfBytes, pcm, bpmHint, progress) {
   return {
     ok: true,
     map: {
-      v: 1, at: Date.now(),
+      v: 1, pv: 2, at: Date.now(),
       sizes: score.sizes,
       bars: score.bars.map(b => ({ n: b.n, span: b.span, page: b.page, sys: b.sys, top: +b.top.toFixed(2), bot: +b.bot.toFixed(2), xa: +b.xa.toFixed(2), xb: +b.xb.toFixed(2) })),
       order: score.order,

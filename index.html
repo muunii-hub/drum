@@ -302,7 +302,8 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <script src="pdf.min.js"></script>
 <script>
 {
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
+const PARSER_V = 2;   /* 악보 읽기 규칙이 바뀌면 올림 → 예전 결과는 곡을 열 때 다시 분석 */
 const $ = s => document.querySelector(s);
 const STAND = '#191816';
 const MAXC = 6;
@@ -538,7 +539,7 @@ async function openSong(rec, pdfBlob, mp3Blob){
   prepMap();
   layout(); showBar(true); updateUI(); lockWake();
   if (song.map) ensureGaps().then(() => { if (song && song.turn === 'auto') regenAuto(); });
-  else if (!song.mapFail) startAnalysis();
+  if (song.map ? song.map.pv !== PARSER_V : !song.mapFail) startAnalysis();
 }
 
 /* ---------- 저장 ---------- */
@@ -783,11 +784,11 @@ function applyMap(m){
     if (t.num !== m.num || t.den !== m.den || t.unit !== u){ t.num = m.num; t.den = m.den; t.unit = u; const k = Math.round(cpbOf(m.num, m.den, u)); t.accents = Array.from({ length: k }, (_, i) => i ? 1 : 2); }
   }
   if (first && song.events.length > 1 && song.turn !== 'auto') song.manualEvents = song.events.map(e => ({ t: e.t, top: e.top, bottom: e.bottom }));
-  song.turn = 'auto';
+  if (first) song.turn = 'auto';   /* 다시 분석할 때는 사용자가 고른 넘김 방식 유지 */
   prepMap(); renderDots(); updateUI(); renderTempo();
   ensureGaps().then(() => {
     if (!song || song.map !== m) return;
-    regenAuto(); saveNow();
+    if (song.turn === 'auto') regenAuto(); saveNow();
     const low = isLowConf(m);
     const mk = (m.marks || []).length ? ' · D.S./Coda 표시가 있어 그 부분은 확인이 필요합니다' : '';
     toast(`자동 분석 완료 · ${m.totalPrinted}마디 · ${UNITG.q}=${r1(m.bpm)} · 넘김 ${song.events.length - 1}회${resetOff ? ' · 예전 시작 보정은 자동 분석이 대신해 0으로 바꿈' : ''}${low ? ' · 시작 위치 확신이 낮음(템포 설정에서 확인)' : ''}${mk}`);
