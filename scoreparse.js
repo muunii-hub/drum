@@ -179,7 +179,7 @@ export function parseScore(mupdf, bytes, opts = {}) {
       const voltas = new Map();
       for (const [tt, x0, x1, y0, y1] of cands) {
         const m = tt.match(/^([12])\.?$/);
-        if (!m || x0 < st0.x0 + 3 * sp || !(st0.top - 7 * sp < y1 && y1 < st0.top - 0.5 * sp)) continue;
+        if (!m || x0 < st0.x0 - sp || !(st0.top - 7 * sp < y1 && y1 < st0.top - 0.5 * sp)) continue;   /* 줄 맨 앞이라도 괄호 선이 있으면 괄호 */
         const line = hl.filter(h => h[0] < y1 && h[0] > y0 - 2 * sp && h[1] - 1.5 * sp < x0 && x0 < h[2] && h[2] - h[1] > 3 * sp && hooked(h));
         if (line.length) { const v = [parseInt(m[1]), Math.min(...line.map(h => h[1])), Math.max(...line.map(h => h[2]))]; voltas.set(v.join(','), v); }
       }

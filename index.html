@@ -302,8 +302,8 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <script src="pdf.min.js"></script>
 <script>
 {
-const APP_VERSION = '3.0.1';
-const PARSER_V = 2;   /* 악보 읽기 규칙이 바뀌면 올림 → 예전 결과는 곡을 열 때 다시 분석 */
+const APP_VERSION = '3.0.2';
+const PARSER_V = 3;   /* 악보 읽기 규칙이 바뀌면 올림 → 예전 결과는 곡을 열 때 다시 분석 */
 const $ = s => document.querySelector(s);
 const STAND = '#191816';
 const MAXC = 6;
@@ -932,7 +932,8 @@ function retempo(){ /* 재생 중 BPM을 바꾸면 지금 박 위치를 유지�
 function metroTick(){
   if (run.st !== 'count' && run.st !== 'run') return;
   const now = ctxNow(), b = run.beat, n = run.n;
-  if (run.st === 'count' && !run.playCalled && now >= run.tStart + run.lead - 0.3){
+  /* 원곡은 카운트가 끝난 뒤 lead초 기다렸다 시작할 수 있음 → 재생 중 상태가 된 뒤에도 아직 안 틀었으면 틈 */
+  if ((run.st === 'count' || run.st === 'run') && !run.playCalled && now >= run.tStart + run.lead - 0.3){
     run.playCalled = true;
     if (!audio.playAt(run.tStart + run.lead, run.apos)){ toast('음원이 아직 준비되지 않았습니다.'); cancelCount(); return; }
   }
