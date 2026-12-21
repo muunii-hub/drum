@@ -302,7 +302,7 @@ textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Menlo,monospace;
 <script src="pdf.min.js"></script>
 <script>
 {
-const APP_VERSION = '3.0.2';
+const APP_VERSION = '3.0.3';
 const PARSER_V = 3;   /* 악보 읽기 규칙이 바뀌면 올림 → 예전 결과는 곡을 열 때 다시 분석 */
 const $ = s => document.querySelector(s);
 const STAND = '#191816';
@@ -772,6 +772,18 @@ async function startAnalysis(){
   }
 }
 let pendingMap = null;
+/* 원곡에서 소리가 처음 나는 시각(초): 20ms 구간 세기가 곡 최대보다 36dB 낮은 기준을 처음 넘는 곳 */
+let fsCache = { buf: null, t: null };
+function firstSoundSec(){
+  const b = audio.buf; if (!b) return null; if (fsCache.buf === b) return fsCache.t;
+  const sr = b.sampleRate, B = Math.max(1, Math.round(0.02 * sr)), n = Math.floor(b.length / B), ch = [];
+  for (let c = 0; c < b.numberOfChannels; c++) ch.push(b.getChannelData(c));
+  const rms = new Float32Array(n); let mx = 0;
+  for (let i = 0; i < n; i++){ let s = 0; for (const x of ch){ for (let k = i * B, e = k + B; k < e; k++) s += x[k] * x[k]; } rms[i] = Math.sqrt(s / (B * ch.length)); if (rms[i] > mx) mx = rms[i]; }
+  const thr = mx * Math.pow(10, -36 / 20); let t = null;
+  for (let i = 0; i < n; i++) if (rms[i] > thr){ t = i * B / sr; break; }
+  fsCache = { buf: b, t }; return t;
+}
 function applyPendingMap(){ if (pendingMap && song && (run.st === 'idle' || run.st === 'plain')){ const m = pendingMap; pendingMap = null; applyMap(m); } }
 function applyMap(m){
   const first = !song.map;
@@ -895,9 +907,23 @@ function startPlay(pos){
   let apos, lead, j = -1;
   if (hasMap()){
     /* 자동 분석된 곡: 지금 위치가 속한 마디의 첫 박에서 원곡이 시작(카운트·메트로놈이 원곡 박과 맞음). 미세 보정은 언제나 적용 */
-    j = barAt(pos); const a = mapRT.starts[j] + (T().startMs || 0) / 1000;
-    pos = clamp(mapRT.starts[j], 0, d > 0.1 ? d - 0.1 : 0);
+    j = barAt(pos);
+    const fromTop = pos <= 0.001, fs = fromTop ? firstSoundSec() : null;
+    /* 처음부터: 원곡에 소리가 없는 앞 마디는 건너뛰고, 소리가 처음 나는 마디부터(반 박 이내 못갖춘마디는 다음 마디로) */
+    let st = mapRT.starts[j];
+    if (fs != null){
+      const q = fs + 0.5 * mapRT.beat, j0 = barAt(q);
+      if (j0 >= j && q > mapRT.starts[j0]){
+        /* 여러 마디 쉼표 묶음 칸 안이면 그 안의 마디 단위로 */
+        const span = song.map.bars[song.map.order[j0][0]].span, sub = Math.min(span - 1, Math.max(0, Math.floor((q - mapRT.starts[j0]) / mapRT.barSec + 1e-9)));
+        const t2 = mapRT.starts[j0] + sub * mapRT.barSec; if (t2 > st){ j = j0; st = t2; }
+      }
+    }
+    const a = st + (T().startMs || 0) / 1000;
+    pos = clamp(st, 0, d > 0.1 ? d - 0.1 : 0);
     apos = Math.max(0, a); lead = a < 0 ? -a : 0;
+    /* 첫 소리가 시작 마디 직전 한 박 안에 있으면(못갖춘마디·첫 타격의 앞부분) 카운트 마지막 박에 겹쳐 원곡을 조금 일찍 틀어 잘리지 않게 */
+    if (fs != null && a > 0 && fs < st && fs >= st - mapRT.beat - 0.02){ apos = Math.max(0, a - mapRT.beat); lead = apos - a; }
   } else {
     /* 처음부터 재생할 때만 곡별 보정 적용: + 는 파일 앞부분을 건너뛰어 원곡을 앞당김, − 는 카운트가 끝난 뒤 그만큼 기다렸다가 원곡을 시작(늦춤) */
     const off = pos <= 0.001 ? (T().startMs || 0) / 1000 : 0;
@@ -1482,7 +1508,7 @@ $('#ver').textContent = `버전 ${APP_VERSION}`;
 /* 시험용 접근점 */
 window.__dt = { get song(){ return song; }, get want(){ return want; }, get shown(){ return shown; }, get mode(){ return mode; }, get override(){ return override; }, get run(){ return run; }, get settings(){ return settings; }, get gainOn(){ return gainOn; }, get outLat(){ return actx ? (actx.outputLatency || actx.baseLatency || 0) : 0; },
   idxAt, geom, step, manual, audio, gaps, rect, getPage, layout, saveNow, clickLog, beatLog, startPlay, nowT, hasTempo, ctxNow, get actx(){ return actx; },
-  get mapRT(){ return mapRT; }, get ana(){ return ana ? { p: ana.p, stage: ana.stage } : null; }, barAt, barVisible, planTurns, regenAuto, ensureGaps, startAnalysis, selectBarAt, barFromPoint, splitOf, ctNorm, setTurn, nudgeMap, get pendingMap(){ return pendingMap; } };
+  get mapRT(){ return mapRT; }, firstSoundSec, get ana(){ return ana ? { p: ana.p, stage: ana.stage } : null; }, barAt, barVisible, planTurns, regenAuto, ensureGaps, startAnalysis, selectBarAt, barFromPoint, splitOf, ctNorm, setTurn, nudgeMap, get pendingMap(){ return pendingMap; } };
 
 (async () => { const s = await mGet('settings', null); if (s) settings = Object.assign(settings, s); updateUI(); })();
 refreshList(); updateUI(); requestAnimationFrame(tick);
